@@ -1,0 +1,2605 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Depth Studio Pro · 四层真 2.5D 深度光影实验室</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+                    },
+                    colors: {
+                        studio: {
+                            bg: '#070910',
+                            panel: '#0e1320',
+                            card: '#151c2e',
+                            border: '#24304d',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            background-color: #070910;
+            color: #e2e8f0;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* 自定义暗色细滚动条 */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #293554; border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3e507d; }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* 现代滑块样式 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 5px;
+            border-radius: 999px;
+            background: #1e2842;
+            outline: none;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #818cf8;
+            border: 2px solid #eef2ff;
+            box-shadow: 0 0 10px rgba(129, 140, 248, 0.6);
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.16);
+            background: #a5b4fc;
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #818cf8;
+            border: 2px solid #eef2ff;
+        }
+
+        /* 画布舞台背景 */
+        .stage-bg {
+            background-color: #06080e;
+            background-image:
+                radial-gradient(circle at 50% 42%, rgba(99, 102, 241, 0.11), transparent 62%),
+                linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+            background-size: 100% 100%, 28px 28px, 28px 28px;
+        }
+
+        /* 透明棋盘格缩略图底纹 */
+        .checker-bg {
+            background-color: #111827;
+            background-image:
+                linear-gradient(45deg, #1f2937 25%, transparent 25%),
+                linear-gradient(-45deg, #1f2937 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #1f2937 75%),
+                linear-gradient(-45deg, transparent 75%, #1f2937 75%);
+            background-size: 10px 10px;
+            background-position: 0 0, 0 5px, 5px -5px, -5px 0px;
+        }
+
+        /* 光源光环指示 */
+        @keyframes pulseLight {
+            0% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.9; }
+            50% { transform: translate(-50%, -50%) scale(1.14); opacity: 0.45; }
+            100% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.9; }
+        }
+        .light-cursor {
+            position: absolute;
+            pointer-events: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 999px;
+            border: 2px solid rgba(255, 255, 255, 0.92);
+            box-shadow: 0 0 18px 4px rgba(255, 217, 160, 0.75);
+            transform: translate(-50%, -50%);
+            animation: pulseLight 2.1s infinite ease-in-out;
+            z-index: 20;
+        }
+
+        /* 对焦框动画 */
+        @keyframes reticlePop {
+            0% { transform: translate(-50%, -50%) scale(1.42); opacity: 0; }
+            100% { transform: translate(-50%, -50%) scale(1.0); opacity: 1; }
+        }
+        .focus-reticle {
+            position: absolute;
+            pointer-events: none;
+            width: 58px;
+            height: 58px;
+            border: 2px solid #38bdf8;
+            border-radius: 12px;
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.55), inset 0 0 10px rgba(56, 189, 248, 0.25);
+            transform: translate(-50%, -50%);
+            animation: reticlePop 0.22s ease-out;
+            z-index: 20;
+        }
+
+        /* 分屏对比拖动条 */
+        .split-line {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: rgba(255, 255, 255, 0.9);
+            box-shadow: 0 0 14px rgba(99, 102, 241, 0.95);
+            cursor: ew-resize;
+            z-index: 25;
+            transform: translateX(-50%);
+        }
+        .split-knob {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 34px;
+            height: 34px;
+            border-radius: 999px;
+            background: rgba(14, 19, 32, 0.92);
+            border: 2px solid rgba(255, 255, 255, 0.92);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+            user-select: none;
+        }
+    </style>
+</head>
+<body class="bg-studio-bg text-slate-200 min-h-screen flex flex-col lg:h-screen lg:overflow-hidden">
+
+    <!-- 全局拖放遮罩 -->
+    <div id="globalDropOverlay" class="fixed inset-0 z-50 hidden bg-indigo-950/85 backdrop-blur-md border-4 border-dashed border-indigo-400 flex flex-col items-center justify-center p-6 text-center pointer-events-none">
+        <div class="text-5xl mb-3">🗂️ + 🗺️</div>
+        <h2 class="text-xl sm:text-2xl font-bold text-white mb-1">松开鼠标导入图片</h2>
+        <p class="text-sm text-indigo-200">支持直接拖到具体图层槽位，或拖入画布自动识别原图与深度图</p>
+    </div>
+
+    <!-- 顶部 Toast 提示 -->
+    <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-[92%] max-w-md"></div>
+
+    <!-- 顶部导航栏 -->
+    <header class="shrink-0 bg-studio-panel/95 backdrop-blur-md border-b border-studio-border px-3 sm:px-5 py-2.5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5 z-30">
+        <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-indigo-500/25 text-white font-bold text-xs tracking-tighter">
+                    PRO
+                </div>
+                <div>
+                    <h1 class="text-sm sm:text-base font-bold text-white tracking-tight leading-tight flex items-center gap-2">
+                        <span>Depth Studio Pro · 四层真 2.5D 深度光影实验室</span>
+                        <span id="archBadge" class="hidden sm:inline-flex items-center px-2 py-0.5 text-[10px] font-semibold rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+                            4-Layer FBO 零撕裂
+                        </span>
+                    </h1>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">天空 / 背景 / 中景赛车 / 前景人物四层独立视差合成 · 全局统一深度光影引擎</p>
+                </div>
+            </div>
+
+            <!-- 右侧快捷按钮：折叠面板 -->
+            <div class="flex items-center gap-2">
+                <button id="togglePanelBtn" class="px-2.5 py-1.5 rounded-lg bg-studio-card hover:bg-slate-800 border border-studio-border text-slate-300 text-xs font-medium transition flex items-center gap-1" title="展开/折叠右侧控制面板">
+                    <span>🎛️</span><span class="hidden sm:inline">面板</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 7 大核心玩法导航 -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 xl:pb-0" id="modeTabs">
+            <button data-mode="lighting" class="mode-tab px-2.5 py-1.5 text-xs font-medium rounded-lg border border-indigo-400/60 bg-indigo-600/30 text-white shadow-sm shadow-indigo-500/20 transition-all whitespace-nowrap flex items-center gap-1.5">
+                <span>💡</span><span>动态光照</span>
+            </button>
+            <button data-mode="dof" class="mode-tab px-2.5 py-1.5 text-xs font-medium rounded-lg border border-studio-border bg-studio-card/70 text-slate-300 hover:text-white hover:bg-studio-card transition-all whitespace-nowrap flex items-center gap-1.5">
+                <span>📷</span><span>交互景深</span>
+            </button>
+            <button data-mode="parallax" class="mode-tab px-2.5 py-1.5 text-xs font-medium rounded-lg border border-studio-border bg-studio-card/70 text-slate-300 hover:text-white hover:bg-studio-card transition-all whitespace-nowrap flex items-center gap-1.5">
+                <span>🌀</span><span>2.5D 视差</span>
+            </button>
+            <button data-mode="lidar" class="mode-tab px-2.5 py-1.5 text-xs font-medium rounded-lg border border-studio-border bg-studio-card/70 text-slate-300 hover:text-white hover:bg-studio-card transition-all whitespace-nowrap flex items-center gap-1.5">
+                <span>📡</span><span>雷达切片</span>
+            </button>
+            <button data-mode="fogsky" class="mode-tab px-2.5 py-1.5 text-xs font-medium rounded-lg border border-studio-border bg-studio-card/70 text-slate-300 hover:text-white hover:bg-studio-card transition-all whitespace-nowrap flex items-center gap-1.5">
+                <span>🌫️</span><span>距离雾与换天</span>
+            </button>
+            <button data-mode="particles" class="mode-tab px-2.5 py-1.5 text-xs font-medium rounded-lg border border-studio-border bg-studio-card/70 text-slate-300 hover:text-white hover:bg-studio-card transition-all whitespace-nowrap flex items-center gap-1.5">
+                <span>✨</span><span>3D 空间粒子</span>
+            </button>
+            <button data-mode="split" class="mode-tab px-2.5 py-1.5 text-xs font-medium rounded-lg border border-studio-border bg-studio-card/70 text-cyan-300 hover:text-cyan-200 hover:bg-studio-card transition-all whitespace-nowrap flex items-center gap-1.5">
+                <span>🔍</span><span>分屏对比</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 主体布局：左侧 WebGL 舞台 + 右侧可折叠控制面板 -->
+    <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-y-auto lg:overflow-hidden">
+
+        <!-- 左侧主画布区 -->
+        <main class="flex-1 flex flex-col min-h-[54vh] lg:min-h-0 stage-bg relative overflow-hidden">
+            <div id="stageWrapper" class="flex-1 flex items-center justify-center p-2 sm:p-4 relative min-h-0 select-none">
+                <div id="canvasFrame" class="relative max-w-full max-h-full rounded-2xl overflow-hidden shadow-2xl shadow-black/80 border border-white/10 bg-black flex items-center justify-center" style="touch-action: none;">
+                    <canvas id="glCanvas" class="block max-w-full max-h-[68vh] lg:max-h-[calc(100vh-146px)] w-auto h-auto cursor-crosshair"></canvas>
+
+                    <!-- 3D 点光源指示光环 -->
+                    <div id="lightCursor" class="light-cursor hidden"></div>
+
+                    <!-- 点击对焦框 -->
+                    <div id="focusReticle" class="focus-reticle hidden">
+                        <span id="focusTag" class="absolute -bottom-6 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded bg-sky-500/95 text-[10px] font-mono text-white whitespace-nowrap shadow">Z: 0.75</span>
+                    </div>
+
+                    <!-- 分屏对比可拖动竖线 -->
+                    <div id="splitLine" class="split-line hidden" style="left: 50%;">
+                        <div class="split-knob" title="左右拖动对比">⇄</div>
+                        <div class="absolute top-3 right-3 px-2 py-0.5 rounded-md bg-black/75 backdrop-blur text-[11px] font-medium text-white whitespace-nowrap pointer-events-none border border-white/15">
+                            实时渲染
+                        </div>
+                        <div id="splitRightBadge" class="absolute top-3 left-3 px-2 py-0.5 rounded-md bg-indigo-600/90 backdrop-blur text-[11px] font-medium text-white whitespace-nowrap pointer-events-none border border-white/15">
+                            合成深度图
+                        </div>
+                    </div>
+
+                    <!-- 左下角实时深度 & 图层探针 -->
+                    <div id="probePill" class="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-black/70 backdrop-blur-md border border-white/10 text-[11px] font-mono text-slate-200 pointer-events-none flex items-center gap-2">
+                        <span id="probeDot" class="w-2 h-2 rounded-full bg-indigo-400"></span>
+                        <span id="probeText">移动鼠标交互 · 滚轮调节光源 Z 高度</span>
+                    </div>
+
+                    <!-- 右上角状态胶囊 -->
+                    <div id="lockPill" class="hidden absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-amber-500/20 backdrop-blur-md border border-amber-400/40 text-[11px] font-medium text-amber-200 pointer-events-none">
+                        🔒 光源已锁定（再次点击解锁）
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部原理提示条 -->
+            <div class="shrink-0 px-3 sm:px-5 py-2.5 bg-studio-panel/90 backdrop-blur-md border-t border-studio-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-start sm:items-center gap-2 text-xs">
+                    <span id="eduIcon" class="text-base leading-none mt-0.5 sm:mt-0">💡</span>
+                    <div>
+                        <span id="eduTitle" class="font-semibold text-indigo-300">3D 动态光照（默认法线 0.0）：</span>
+                        <span id="eduDesc" class="text-slate-300">基于四层合成后的全局统一深度计算距离衰减、冷暖轮廓补光与软阴影，默认法线为 0 完美保护二次元平滑人脸与发丝。</span>
+                    </div>
+                </div>
+                <div id="eduHint" class="shrink-0 text-[11px] px-2.5 py-1 rounded-lg bg-studio-card border border-studio-border text-slate-400 whitespace-nowrap self-start sm:self-center">
+                    移动打光 · 点击锁定 · 滚轮调高
+                </div>
+            </div>
+        </main>
+
+        <!-- 右侧可折叠控制面板 -->
+        <aside id="controlPanel" class="w-full lg:w-[380px] xl:w-[410px] shrink-0 bg-studio-panel border-t lg:border-t-0 lg:border-l border-studio-border flex flex-col min-h-0 transition-all duration-200">
+            <div class="flex-1 overflow-y-auto p-3.5 space-y-3.5">
+
+                <!-- ======================================================= -->
+                <!-- 模块 1：双模式架构切换 & 图层素材管理器（默认折叠）           -->
+                <!-- ======================================================= -->
+                <section class="rounded-xl bg-studio-card/75 border border-studio-border overflow-hidden">
+                    <button id="toggleAssetManagerBtn" type="button" class="w-full p-3.5 flex items-center justify-between gap-2 text-left hover:bg-white/[0.03] transition" aria-expanded="false">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-sm leading-none">🗂️</span>
+                            <span class="text-xs font-semibold text-white truncate">自定义素材与图层管理</span>
+                            <span class="px-1.5 py-0.5 text-[10px] rounded bg-indigo-500/15 text-indigo-300 border border-indigo-400/25 shrink-0">替换图像</span>
+                        </div>
+                        <svg id="assetManagerChevron" class="w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+
+                    <div id="assetManagerBody" class="hidden px-3.5 pb-3.5 pt-3 border-t border-studio-border/70 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] text-slate-400">点击槽位或拖拽图片即可替换对应图层</span>
+                            <button id="resetDemoBtn" class="text-[11px] text-slate-400 hover:text-indigo-300 transition shrink-0">恢复默认素材</button>
+                        </div>
+
+                    <!-- 双模式切换器 -->
+                    <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-studio-bg border border-studio-border">
+                        <button id="btnArch4Layer" class="py-1.5 px-2 text-[11px] font-semibold rounded-lg bg-indigo-600/35 text-indigo-200 border border-indigo-400/50 transition">
+                            四层真·分层 (7图)
+                        </button>
+                        <button id="btnArchSingle" class="py-1.5 px-2 text-[11px] font-medium rounded-lg text-slate-400 hover:text-white border border-transparent transition">
+                            单图模式 (2图)
+                        </button>
+                    </div>
+
+                    <!-- 四层真·分层管理器 (7 槽位) -->
+                    <div id="fourLayerManager" class="space-y-2">
+                        <!-- Layer 4: 前景 / 人物层 -->
+                        <div class="layer-card p-2.5 rounded-xl bg-studio-bg/90 border border-studio-border space-y-2" data-layer="fg">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-fuchsia-400"></span>
+                                    <span class="text-xs font-semibold text-slate-100">Layer 4 · 前景 / 人物层</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button class="eye-btn px-2 py-0.5 rounded-md text-[11px] bg-indigo-500/20 text-indigo-200 border border-indigo-400/40" data-eye="fg" title="显示/隐藏该层">👁️ 显示</button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div class="slot-drop relative rounded-lg border border-dashed border-studio-border hover:border-fuchsia-400/70 p-1.5 cursor-pointer transition bg-studio-card/50" data-slot="fgRgb">
+                                    <input type="file" accept="image/*" class="hidden slot-input" data-slot="fgRgb">
+                                    <div class="h-12 rounded checker-bg overflow-hidden flex items-center justify-center mb-1">
+                                        <img id="thumb-fgRgb" class="w-full h-full object-contain" alt="人物 RGB">
+                                    </div>
+                                    <div class="text-[10px] text-center text-slate-300">人物 RGB (透明PNG)</div>
+                                </div>
+                                <div class="slot-drop relative rounded-lg border border-dashed border-studio-border hover:border-fuchsia-400/70 p-1.5 cursor-pointer transition bg-studio-card/50" data-slot="fgDepth">
+                                    <input type="file" accept="image/*" class="hidden slot-input" data-slot="fgDepth">
+                                    <div class="h-12 rounded checker-bg overflow-hidden flex items-center justify-center mb-1">
+                                        <img id="thumb-fgDepth" class="w-full h-full object-contain" alt="人物 Depth">
+                                    </div>
+                                    <div class="text-[10px] text-center text-slate-300">人物 Depth (0-255)</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 text-[10px]">
+                                <span class="text-slate-400 shrink-0">Z 偏移</span>
+                                <input type="range" id="zOffsetFg" min="-0.15" max="0.15" step="0.005" value="0.000">
+                                <span id="valZOffsetFg" class="font-mono text-fuchsia-300 w-10 text-right">0.00</span>
+                            </div>
+                        </div>
+
+                        <!-- Layer 3: 中景 / 赛车层 -->
+                        <div class="layer-card p-2.5 rounded-xl bg-studio-bg/90 border border-studio-border space-y-2" data-layer="mid">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+                                    <span class="text-xs font-semibold text-slate-100">Layer 3 · 中景 / 赛车层</span>
+                                </div>
+                                <button class="eye-btn px-2 py-0.5 rounded-md text-[11px] bg-indigo-500/20 text-indigo-200 border border-indigo-400/40" data-eye="mid" title="显示/隐藏该层">👁️ 显示</button>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div class="slot-drop relative rounded-lg border border-dashed border-studio-border hover:border-indigo-400/70 p-1.5 cursor-pointer transition bg-studio-card/50" data-slot="midRgb">
+                                    <input type="file" accept="image/*" class="hidden slot-input" data-slot="midRgb">
+                                    <div class="h-12 rounded checker-bg overflow-hidden flex items-center justify-center mb-1">
+                                        <img id="thumb-midRgb" class="w-full h-full object-contain" alt="赛车 RGB">
+                                    </div>
+                                    <div class="text-[10px] text-center text-slate-300">赛车 RGB (透明PNG)</div>
+                                </div>
+                                <div class="slot-drop relative rounded-lg border border-dashed border-studio-border hover:border-indigo-400/70 p-1.5 cursor-pointer transition bg-studio-card/50" data-slot="midDepth">
+                                    <input type="file" accept="image/*" class="hidden slot-input" data-slot="midDepth">
+                                    <div class="h-12 rounded checker-bg overflow-hidden flex items-center justify-center mb-1">
+                                        <img id="thumb-midDepth" class="w-full h-full object-contain" alt="赛车 Depth">
+                                    </div>
+                                    <div class="text-[10px] text-center text-slate-300">赛车 Depth (0-255)</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 text-[10px]">
+                                <span class="text-slate-400 shrink-0">Z 偏移</span>
+                                <input type="range" id="zOffsetMid" min="-0.15" max="0.15" step="0.005" value="0.000">
+                                <span id="valZOffsetMid" class="font-mono text-indigo-300 w-10 text-right">0.00</span>
+                            </div>
+                        </div>
+
+                        <!-- Layer 2: 背景 / 赛道层 -->
+                        <div class="layer-card p-2.5 rounded-xl bg-studio-bg/90 border border-studio-border space-y-2" data-layer="bg">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                    <span class="text-xs font-semibold text-slate-100">Layer 2 · 背景 / 赛道层</span>
+                                </div>
+                                <button class="eye-btn px-2 py-0.5 rounded-md text-[11px] bg-indigo-500/20 text-indigo-200 border border-indigo-400/40" data-eye="bg" title="显示/隐藏该层">👁️ 显示</button>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div class="slot-drop relative rounded-lg border border-dashed border-studio-border hover:border-emerald-400/70 p-1.5 cursor-pointer transition bg-studio-card/50" data-slot="bgRgb">
+                                    <input type="file" accept="image/*" class="hidden slot-input" data-slot="bgRgb">
+                                    <div class="h-12 rounded checker-bg overflow-hidden flex items-center justify-center mb-1">
+                                        <img id="thumb-bgRgb" class="w-full h-full object-contain" alt="背景 RGB">
+                                    </div>
+                                    <div class="text-[10px] text-center text-slate-300">背景 RGB (透明天空)</div>
+                                </div>
+                                <div class="slot-drop relative rounded-lg border border-dashed border-studio-border hover:border-emerald-400/70 p-1.5 cursor-pointer transition bg-studio-card/50" data-slot="bgDepth">
+                                    <input type="file" accept="image/*" class="hidden slot-input" data-slot="bgDepth">
+                                    <div class="h-12 rounded checker-bg overflow-hidden flex items-center justify-center mb-1">
+                                        <img id="thumb-bgDepth" class="w-full h-full object-contain" alt="背景 Depth">
+                                    </div>
+                                    <div class="text-[10px] text-center text-slate-300">背景 Depth (0-255)</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 text-[10px]">
+                                <span class="text-slate-400 shrink-0">Z 偏移</span>
+                                <input type="range" id="zOffsetBg" min="-0.15" max="0.15" step="0.005" value="0.000">
+                                <span id="valZOffsetBg" class="font-mono text-emerald-300 w-10 text-right">0.00</span>
+                            </div>
+                        </div>
+
+                        <!-- Layer 1: 天空层 -->
+                        <div class="layer-card p-2.5 rounded-xl bg-studio-bg/90 border border-studio-border space-y-2" data-layer="sky">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                                    <span class="text-xs font-semibold text-slate-100">Layer 1 · 独立天空层 (Z = 0)</span>
+                                </div>
+                                <button class="eye-btn px-2 py-0.5 rounded-md text-[11px] bg-indigo-500/20 text-indigo-200 border border-indigo-400/40" data-eye="sky" title="显示/隐藏该层">👁️ 显示</button>
+                            </div>
+                            <div class="slot-drop relative rounded-lg border border-dashed border-studio-border hover:border-sky-400/70 p-1.5 cursor-pointer transition bg-studio-card/50 flex items-center gap-2.5" data-slot="skyRgb">
+                                <input type="file" accept="image/*" class="hidden slot-input" data-slot="skyRgb">
+                                <div class="w-20 h-11 rounded checker-bg overflow-hidden shrink-0">
+                                    <img id="thumb-skyRgb" class="w-full h-full object-cover" alt="天空 RGB">
+                                </div>
+                                <div class="text-[11px] text-slate-300">
+                                    <div class="font-medium">天空 RGB 图层</div>
+                                    <div class="text-[10px] text-slate-500">无穷远背景，无需深度图</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 单图双通道管理器 (2 槽位) -->
+                    <div id="singleLayerManager" class="hidden space-y-2.5">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="slot-drop rounded-xl border border-dashed border-studio-border hover:border-indigo-400/70 bg-studio-bg/90 p-2 cursor-pointer transition" data-slot="singleRgb">
+                                <input type="file" accept="image/*" class="hidden slot-input" data-slot="singleRgb">
+                                <div class="h-16 rounded-lg checker-bg overflow-hidden mb-1.5">
+                                    <img id="thumb-singleRgb" class="w-full h-full object-cover" alt="单图原图">
+                                </div>
+                                <div class="text-[11px] text-center text-slate-300 font-medium">彩色原图 (RGB)</div>
+                            </div>
+                            <div class="slot-drop rounded-xl border border-dashed border-studio-border hover:border-purple-400/70 bg-studio-bg/90 p-2 cursor-pointer transition" data-slot="singleDepth">
+                                <input type="file" accept="image/*" class="hidden slot-input" data-slot="singleDepth">
+                                <div class="h-16 rounded-lg checker-bg overflow-hidden mb-1.5">
+                                    <img id="thumb-singleDepth" class="w-full h-full object-cover" alt="单图深度">
+                                </div>
+                                <div class="text-[11px] text-center text-slate-300 font-medium">深度图 (Depth)</div>
+                            </div>
+                        </div>
+                        <div class="p-2.5 rounded-lg bg-studio-bg/80 border border-studio-border space-y-1.5 text-xs">
+                            <label class="inline-flex items-center gap-2 cursor-pointer text-slate-300">
+                                <input type="checkbox" id="singleDepthCutout" class="rounded bg-studio-card border-studio-border text-indigo-500">
+                                <span>开启深度阈值抠背 (适配无透明通道 JPEG)</span>
+                            </label>
+                            <div>
+                                <div class="flex justify-between text-[11px] mb-1"><span class="text-slate-400">远景抠背阈值</span><span id="valSingleCutoff" class="font-mono text-indigo-300">0.08</span></div>
+                                <input type="range" id="singleCutoff" min="0.01" max="0.50" step="0.01" value="0.08">
+                            </div>
+                        </div>
+                    </div>
+                    </div>
+                </section>
+
+                <!-- ======================================================= -->
+                <!-- 模块 2：各模式核心参数面板                                  -->
+                <!-- ======================================================= -->
+
+                <!-- 1. 💡 动态光照面板 -->
+                <section id="panel-lighting" class="effect-panel p-3.5 rounded-xl bg-studio-card/75 border border-studio-border space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-semibold text-white flex items-center gap-1.5">
+                            <span>💡</span> 3D 动态光照 & 软阴影
+                        </h2>
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="enableLighting" checked class="sr-only peer">
+                            <div class="relative w-8 h-[18px] bg-slate-700 rounded-full peer peer-checked:bg-indigo-500 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:after:translate-x-3.5"></div>
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-4 gap-1.5">
+                        <button onclick="applyLightPreset('torch')" class="px-2 py-1.5 text-[11px] rounded-lg bg-studio-bg hover:bg-slate-800 border border-studio-border text-amber-200 transition">🔦 暖光</button>
+                        <button onclick="applyLightPreset('cyber')" class="px-2 py-1.5 text-[11px] rounded-lg bg-studio-bg hover:bg-slate-800 border border-studio-border text-pink-300 transition">🌆 赛博</button>
+                        <button onclick="applyLightPreset('sunset')" class="px-2 py-1.5 text-[11px] rounded-lg bg-studio-bg hover:bg-slate-800 border border-studio-border text-orange-300 transition">🌅 落日</button>
+                        <button onclick="applyLightPreset('ice')" class="px-2 py-1.5 text-[11px] rounded-lg bg-studio-bg hover:bg-slate-800 border border-studio-border text-sky-300 transition">❄️ 冷月</button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <label class="flex items-center justify-between bg-studio-bg px-2.5 py-1.5 rounded-lg border border-studio-border">
+                            <span class="text-slate-400">主光颜色</span>
+                            <input type="color" id="lightColor" value="#ffd9a0" class="w-7 h-5 rounded bg-transparent border-0 cursor-pointer">
+                        </label>
+                        <label class="flex items-center justify-between bg-studio-bg px-2.5 py-1.5 rounded-lg border border-studio-border">
+                            <span class="text-slate-400">环境光色</span>
+                            <input type="color" id="ambientColor" value="#1e294a" class="w-7 h-5 rounded bg-transparent border-0 cursor-pointer">
+                        </label>
+                    </div>
+
+                    <div class="space-y-2.5 text-xs">
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">光源 Z 轴高度 (滚轮可调)</span><span id="valLightZ" class="font-mono text-indigo-300">0.75</span></div>
+                            <input type="range" id="lightZ" min="0.15" max="1.60" step="0.01" value="0.75">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">光照强度</span><span id="valLightIntensity" class="font-mono text-indigo-300">1.85</span></div>
+                            <input type="range" id="lightIntensity" min="0.2" max="4.0" step="0.05" value="1.85">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">光照范围 (衰减半径)</span><span id="valLightRadius" class="font-mono text-indigo-300">1.05</span></div>
+                            <input type="range" id="lightRadius" min="0.25" max="2.50" step="0.05" value="1.05">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">法线凹凸强度 (二次元默认 0.0)</span><span id="valNormalStrength" class="font-mono text-emerald-300">0.0</span></div>
+                            <input type="range" id="normalStrength" min="0.0" max="3.0" step="0.1" value="0.0">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">深度平滑去噪</span><span id="valDepthSmooth" class="font-mono text-indigo-300">1.0</span></div>
+                            <input type="range" id="depthSmooth" min="0.0" max="3.0" step="0.1" value="1.0">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">环境光亮度</span><span id="valAmbientIntensity" class="font-mono text-indigo-300">0.38</span></div>
+                            <input type="range" id="ambientIntensity" min="0.0" max="1.2" step="0.02" value="0.38">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">软阴影强度</span><span id="valShadowStrength" class="font-mono text-indigo-300">0.70</span></div>
+                            <input type="range" id="shadowStrength" min="0.0" max="1.0" step="0.02" value="0.70">
+                        </div>
+
+                        <!-- 冷暖轮廓补光 -->
+                        <div class="pt-2 border-t border-studio-border/80 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <label class="inline-flex items-center gap-2 cursor-pointer text-slate-200">
+                                    <input type="checkbox" id="enableRimLight" class="rounded bg-studio-bg border-studio-border text-indigo-500">
+                                    <span>冷暖轮廓补光 (Rim Light)</span>
+                                </label>
+                                <input type="color" id="rimColor" value="#38bdf8" class="w-7 h-5 rounded bg-transparent border border-studio-border cursor-pointer">
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1"><span class="text-slate-400">轮廓补光强度</span><span id="valRimIntensity" class="font-mono text-sky-300">0.55</span></div>
+                                <input type="range" id="rimIntensity" min="0.0" max="1.8" step="0.05" value="0.55">
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. 📷 交互景深面板 -->
+                <section id="panel-dof" class="effect-panel hidden p-3.5 rounded-xl bg-studio-card/75 border border-studio-border space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-semibold text-white flex items-center gap-1.5">
+                            <span>📷</span> 点击对焦大光圈景深 (DoF)
+                        </h2>
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="enableDof" class="sr-only peer">
+                            <div class="relative w-8 h-[18px] bg-slate-700 rounded-full peer peer-checked:bg-sky-500 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:after:translate-x-3.5"></div>
+                        </label>
+                    </div>
+                    <div class="space-y-2.5 text-xs">
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">对焦深度 (点击画布自动平滑对焦)</span><span id="valFocusDepth" class="font-mono text-sky-300">0.75</span></div>
+                            <input type="range" id="focusDepth" min="0.0" max="1.0" step="0.01" value="0.75">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">光圈虚化强度</span><span id="valAperture" class="font-mono text-sky-300">1.35</span></div>
+                            <input type="range" id="aperture" min="0.1" max="3.0" step="0.05" value="1.35">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">清晰景深范围</span><span id="valFocusRange" class="font-mono text-sky-300">0.12</span></div>
+                            <input type="range" id="focusRange" min="0.02" max="0.40" step="0.01" value="0.12">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. 🌀 2.5D 视差面板（支持常驻叠加） -->
+                <section id="panel-parallax" class="p-3.5 rounded-xl bg-studio-card/75 border border-studio-border space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-semibold text-white flex items-center gap-1.5">
+                            <span>🌀</span> 真·四层 2.5D 视差 (可全局叠加)
+                        </h2>
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="enableParallax" checked class="sr-only peer">
+                            <div class="relative w-8 h-[18px] bg-slate-700 rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:after:translate-x-3.5"></div>
+                        </label>
+                    </div>
+                    <div class="space-y-2.5 text-xs">
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">视差立体强度</span><span id="valParallaxStrength" class="font-mono text-emerald-300">0.032</span></div>
+                            <input type="range" id="parallaxStrength" min="0.005" max="0.085" step="0.001" value="0.032">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">焦点静止平面深度</span><span id="valParallaxFocus" class="font-mono text-emerald-300">0.55</span></div>
+                            <input type="range" id="parallaxFocus" min="0.0" max="1.0" step="0.02" value="0.55">
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-300">
+                                <input type="checkbox" id="autoOrbit" checked class="rounded bg-studio-bg border-studio-border text-emerald-500">
+                                <span>自动呼吸运镜</span>
+                            </label>
+                            <button id="gyroBtn" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-200 text-[11px] transition">
+                                📱 手机陀螺仪
+                            </button>
+                        </div>
+                        <button id="explodeBtn" class="w-full py-2 px-3 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-400/40 text-indigo-200 text-xs font-medium transition flex items-center justify-center gap-1.5">
+                            <span>🎭</span><span>一键展示分层剥离 (检验无撕裂补全)</span>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- 4. 📡 雷达切片面板 -->
+                <section id="panel-lidar" class="effect-panel hidden p-3.5 rounded-xl bg-studio-card/75 border border-studio-border space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-semibold text-white flex items-center gap-1.5">
+                            <span>📡</span> 激光雷达扫描 & CT 切片
+                        </h2>
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="enableLidar" class="sr-only peer">
+                            <div class="relative w-8 h-[18px] bg-slate-700 rounded-full peer peer-checked:bg-cyan-500 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:after:translate-x-3.5"></div>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button id="lidarModeScan" class="px-2 py-1.5 text-[11px] font-medium rounded-lg border border-cyan-400/60 bg-cyan-600/30 text-cyan-200 transition">🌊 自动扫描波</button>
+                        <button id="lidarModeSlice" class="px-2 py-1.5 text-[11px] font-medium rounded-lg border border-studio-border bg-studio-bg text-slate-400 hover:text-white transition">🔪 手动 CT 切片</button>
+                    </div>
+                    <div class="space-y-2.5 text-xs">
+                        <label class="flex items-center justify-between bg-studio-bg px-2.5 py-1.5 rounded-lg border border-studio-border">
+                            <span class="text-slate-400">激光颜色</span>
+                            <input type="color" id="lidarColor" value="#22d3ee" class="w-7 h-5 rounded bg-transparent border-0 cursor-pointer">
+                        </label>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">扫描速度</span><span id="valLidarSpeed" class="font-mono text-cyan-300">0.45</span></div>
+                            <input type="range" id="lidarSpeed" min="0.05" max="1.5" step="0.05" value="0.45">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">CT 切片深度</span><span id="valLidarPos" class="font-mono text-cyan-300">0.65</span></div>
+                            <input type="range" id="lidarPos" min="0.0" max="1.0" step="0.01" value="0.65">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">切片厚度</span><span id="valLidarWidth" class="font-mono text-cyan-300">0.08</span></div>
+                            <input type="range" id="lidarWidth" min="0.02" max="0.30" step="0.01" value="0.08">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 5. 🌫️ 距离雾与换天面板 -->
+                <section id="panel-fogsky" class="effect-panel hidden p-3.5 rounded-xl bg-studio-card/75 border border-studio-border space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-semibold text-white flex items-center gap-1.5">
+                            <span>🌫️</span> 距离雾 & 独立天空替换
+                        </h2>
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="enableFogSky" class="sr-only peer">
+                            <div class="relative w-8 h-[18px] bg-slate-700 rounded-full peer peer-checked:bg-purple-500 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:after:translate-x-3.5"></div>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5" id="skyStyleGroup">
+                        <button data-sky="0" class="sky-btn col-span-2 px-2 py-1.5 text-[11px] font-medium rounded-lg border border-purple-400/60 bg-purple-600/30 text-purple-200 transition">🌤️ 原图独立天空层</button>
+                        <button data-sky="1" class="sky-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-studio-border bg-studio-bg text-slate-400 hover:text-white transition">🌆 赛博霓虹夜空</button>
+                        <button data-sky="2" class="sky-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-studio-border bg-studio-bg text-slate-400 hover:text-white transition">🌅 落日余晖</button>
+                        <button data-sky="3" class="sky-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-studio-border bg-studio-bg text-slate-400 hover:text-white transition">🌌 极光星空</button>
+                        <button data-sky="4" class="sky-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-studio-border bg-studio-bg text-slate-400 hover:text-white transition">🌫️ 清晨薄雾</button>
+                    </div>
+                    <div class="space-y-2.5 text-xs">
+                        <label class="flex items-center justify-between bg-studio-bg px-2.5 py-1.5 rounded-lg border border-studio-border">
+                            <span class="text-slate-400">自定义雾气颜色</span>
+                            <input type="color" id="fogColor" value="#6b88b8" class="w-7 h-5 rounded bg-transparent border-0 cursor-pointer">
+                        </label>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">雾气浓度</span><span id="valFogDensity" class="font-mono text-purple-300">0.55</span></div>
+                            <input type="range" id="fogDensity" min="0.0" max="1.6" step="0.02" value="0.55">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">雾气起始深度 (越远越浓)</span><span id="valFogStart" class="font-mono text-purple-300">0.78</span></div>
+                            <input type="range" id="fogStart" min="0.15" max="1.0" step="0.02" value="0.78">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 6. ✨ 3D 空间粒子面板 -->
+                <section id="panel-particles" class="effect-panel hidden p-3.5 rounded-xl bg-studio-card/75 border border-studio-border space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-semibold text-white flex items-center gap-1.5">
+                            <span>✨</span> 3D 空间粒子 (6 层真实深度遮挡)
+                        </h2>
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="enableParticles" class="sr-only peer">
+                            <div class="relative w-8 h-[18px] bg-slate-700 rounded-full peer peer-checked:bg-amber-500 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:after:translate-x-3.5"></div>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5" id="particlePresetGroup">
+                        <button data-particle="1" class="particle-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-amber-400/60 bg-amber-600/30 text-amber-200 transition">✨ 萤火微尘</button>
+                        <button data-particle="2" class="particle-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-studio-border bg-studio-bg text-slate-400 hover:text-white transition">❄️ 漫天飘雪</button>
+                        <button data-particle="3" class="particle-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-studio-border bg-studio-bg text-slate-400 hover:text-white transition">🌸 樱花飞舞</button>
+                        <button data-particle="4" class="particle-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-studio-border bg-studio-bg text-slate-400 hover:text-white transition">🌧️ 赛博霓虹雨</button>
+                    </div>
+                    <div class="space-y-2.5 text-xs">
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">粒子密度 / 亮度</span><span id="valParticleDensity" class="font-mono text-amber-300">0.85</span></div>
+                            <input type="range" id="particleDensity" min="0.1" max="1.8" step="0.05" value="0.85">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-slate-400">飘落速度</span><span id="valParticleSpeed" class="font-mono text-amber-300">0.65</span></div>
+                            <input type="range" id="particleSpeed" min="0.05" max="2.0" step="0.05" value="0.65">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 7. 🔍 分屏对比诊断面板（任意模式下可随时开启） -->
+                <section id="panel-split" class="p-3.5 rounded-xl bg-studio-card/75 border border-studio-border space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-semibold text-white flex items-center gap-1.5">
+                            <span>🔍</span> 分屏原理对比 (任意模式可用)
+                        </h2>
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="enableSplit" class="sr-only peer">
+                            <div class="relative w-8 h-[18px] bg-slate-700 rounded-full peer peer-checked:bg-cyan-500 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:after:translate-x-3.5"></div>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5" id="diagGroup">
+                        <button data-diag="0" class="diag-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-cyan-400/60 bg-cyan-600/30 text-cyan-200 transition">🗺️ 合成深度图</button>
+                        <button data-diag="1" class="diag-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-studio-border bg-studio-bg text-slate-400 hover:text-white transition">🟣 实时法线图</button>
+                        <button data-diag="2" class="diag-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-studio-border bg-studio-bg text-slate-400 hover:text-white transition">🎨 四层 ID 视图</button>
+                        <button data-diag="3" class="diag-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-studio-border bg-studio-bg text-slate-400 hover:text-white transition">🖼️ 原始合成图</button>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- 底部固定导出操作栏 -->
+            <div class="shrink-0 p-3.5 bg-studio-bg/95 border-t border-studio-border space-y-2">
+                <div class="grid grid-cols-3 gap-2">
+                    <button id="savePngBtn" class="col-span-1 py-2.5 px-2.5 rounded-xl bg-studio-card hover:bg-slate-800 border border-studio-border text-slate-200 text-xs font-medium transition flex items-center justify-center gap-1 active:scale-[0.98]">
+                        <span>📸</span><span>存图</span>
+                    </button>
+                    <button id="exportHtmlBtn" class="col-span-2 py-2.5 px-3 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-fuchsia-600 hover:from-indigo-500 hover:via-purple-500 hover:to-fuchsia-500 text-white text-xs font-semibold shadow-lg shadow-indigo-500/25 transition flex items-center justify-center gap-1.5 active:scale-[0.98]">
+                        <span>📦</span><span>一键打包独立分享版 HTML</span>
+                    </button>
+                </div>
+                <p class="text-[10px] text-center text-slate-500">
+                    导出单文件将内嵌当前所有已加载图层与参数，双击即可离线体验
+                </p>
+            </div>
+        </aside>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 内嵌状态与素材占位（打包独立分享版时自动注入）                         -->
+    <!-- =================================================================== -->
+    <script id="embedded-studio-payload">
+        window.__DEPTH_STUDIO_PAYLOAD__ = null;
+    </script>
+
+    <!-- =================================================================== -->
+    <!-- 核心 WebGL1 双 Pass 渲染管线与交互逻辑                                -->
+    <!-- =================================================================== -->
+    <script>
+    (function() {
+        'use strict';
+
+        // ---------------------------------------------------------------------
+        // 1. 工具函数
+        // ---------------------------------------------------------------------
+        function showToast(msg, type = 'info') {
+            const box = document.getElementById('toastContainer');
+            const el = document.createElement('div');
+            const styles = {
+                info: 'bg-slate-900/95 border-indigo-500/50 text-slate-100',
+                success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-100',
+                warn: 'bg-amber-950/95 border-amber-500/60 text-amber-100',
+                error: 'bg-rose-950/95 border-rose-500/60 text-rose-100'
+            };
+            el.className = `px-4 py-2.5 rounded-xl border shadow-xl backdrop-blur-md text-xs sm:text-sm font-medium transition-all duration-300 opacity-0 -translate-y-2 ${styles[type] || styles.info}`;
+            el.textContent = msg;
+            box.appendChild(el);
+            requestAnimationFrame(() => el.classList.remove('opacity-0', '-translate-y-2'));
+            setTimeout(() => {
+                el.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => el.remove(), 300);
+            }, 3000);
+        }
+
+        function hexToRgb01(hex) {
+            const c = hex.replace('#', '');
+            return [
+                parseInt(c.slice(0, 2), 16) / 255,
+                parseInt(c.slice(2, 4), 16) / 255,
+                parseInt(c.slice(4, 6), 16) / 255
+            ];
+        }
+
+        function rgb01ToHex(rgb) {
+            return '#' + rgb.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
+        }
+
+        // ---------------------------------------------------------------------
+        // 2. 全局状态
+        // ---------------------------------------------------------------------
+        const state = {
+            arch: '4layer', // '4layer' | 'single'
+            mode: 'lighting',
+            width: 1280,
+            height: 768,
+
+            // 7 个四层素材 + 2 个单图素材 DataURL
+            assets: {
+                skyRgb: '',
+                bgRgb: '',
+                bgDepth: '',
+                midRgb: '',
+                midDepth: '',
+                fgRgb: '',
+                fgDepth: '',
+                singleRgb: '',
+                singleDepth: ''
+            },
+
+            // 四层显隐与 Z 轴微调
+            layerVisible: { sky: true, bg: true, mid: true, fg: true },
+            zOffset: { bg: 0.0, mid: 0.0, fg: 0.0 },
+            explodeActive: false,
+            explodeProgress: 0.0,
+
+            // 单图模式远景抠背
+            singleDepthCutout: false,
+            singleCutoff: 0.08,
+
+            // 1. 动态光照（法线默认 0.0）
+            enableLighting: true,
+            lightPos: { x: 0.46, y: 0.40 },
+            lightLocked: false,
+            lightZ: 0.75,
+            lightColor: hexToRgb01('#ffd9a0'),
+            ambientColor: hexToRgb01('#1e294a'),
+            lightIntensity: 1.85,
+            lightRadius: 1.05,
+            ambientIntensity: 0.38,
+            normalStrength: 0.0,
+            depthSmooth: 1.0,
+            shadowStrength: 0.70,
+            enableRimLight: false,
+            rimColor: hexToRgb01('#38bdf8'),
+            rimIntensity: 0.55,
+
+            // 2. 景深 DoF
+            enableDof: false,
+            focusDepth: 0.75,
+            targetFocusDepth: 0.75,
+            aperture: 1.35,
+            focusRange: 0.12,
+
+            // 3. 2.5D 视差
+            enableParallax: true,
+            parallaxStrength: 0.032,
+            parallaxFocus: 0.55,
+            autoOrbit: true,
+            targetTilt: { x: 0, y: 0 },
+            currentTilt: { x: 0, y: 0 },
+
+            // 4. 雷达切片
+            enableLidar: false,
+            lidarSliceMode: false,
+            lidarColor: hexToRgb01('#22d3ee'),
+            lidarSpeed: 0.45,
+            lidarPos: 0.65,
+            lidarWidth: 0.08,
+
+            // 5. 距离雾与换天
+            enableFogSky: false,
+            skyStyle: 0, // 0=原图天空, 1=赛博夜, 2=落日, 3=极光, 4=晨雾
+            fogColor: hexToRgb01('#6b88b8'),
+            fogDensity: 0.55,
+            fogStart: 0.78,
+
+            // 6. 3D 空间粒子
+            enableParticles: false,
+            particlePreset: 1,
+            particleDensity: 0.85,
+            particleSpeed: 0.65,
+
+            // 7. 分屏对比
+            enableSplit: false,
+            splitPos: 0.5,
+            diagMode: 0 // 0=合成深度, 1=实时法线, 2=四层ID, 3=原始合成图
+        };
+
+        const EDU_TIPS = {
+            lighting: {
+                icon: '💡',
+                title: '3D 动态光照（默认法线 0.0）：',
+                desc: '基于四层合成后的全局统一深度计算距离衰减、冷暖轮廓补光与软阴影，默认法线为 0 完美保护二次元平滑人脸与发丝。',
+                hint: '移动打光 · 点击锁定 · 滚轮调高'
+            },
+            dof: {
+                icon: '📷',
+                title: '点击对焦大光圈景深：',
+                desc: '点击画布任意位置采样该像素的全局深度，镜头平滑拉焦至目标平面，前景人物、中景赛车、远景维修区层次分明。',
+                hint: '点击画面任意位置对焦'
+            },
+            parallax: {
+                icon: '🌀',
+                title: '四层真·2.5D 零撕裂视差：',
+                desc: '每层使用各自独立的补全 RGB 与 Depth 做视差偏移，晃动镜头露出被遮挡的引擎盖与维修区立柱时彻底告别边缘拉丝！',
+                hint: '晃动鼠标 · 或点「一键展示分层剥离」'
+            },
+            lidar: {
+                icon: '📡',
+                title: '激光雷达扫描 & CT 切片：',
+                desc: '在全局统一深度空间内发射等深线扫描波，或手动拖动 CT 切片滑块逐层解剖人物、赛车与赛道的空间分布。',
+                hint: '可切换「手动 CT 切片」逐层观察'
+            },
+            fogsky: {
+                icon: '🌫️',
+                title: '距离雾 & 独立天空替换：',
+                desc: '利用几何遮罩精准保护天空层不被雾气糊掉，同时支持在原图独立天空与赛博夜空、落日、极光之间一键切换。',
+                hint: '可叠加动态光照打造电影级夜景'
+            },
+            particles: {
+                icon: '✨',
+                title: '6 层真实深度遮挡 3D 粒子：',
+                desc: '粒子分布在 6 个不同 Z 深度的空间层中，飘到人物前清晰可见，飘到人物与赛车之间或车后方会被精准遮挡！',
+                hint: '试试切换萤火 / 飘雪 / 樱花 / 赛博雨'
+            },
+            split: {
+                icon: '🔍',
+                title: '分屏原理诊断对比：',
+                desc: '左右拖动分屏线，实时对比渲染画面与「合成深度图 / 实时法线图 / 四层 ID 视图 / 原始合成图」，一眼看穿底层原理。',
+                hint: '左右拖动画面中间的 ⇄ 滑块'
+            }
+        };
+
+        // ---------------------------------------------------------------------
+        // 3. 初始化 WebGL1 上下文、双 Pass 着色器与 FBO
+        // ---------------------------------------------------------------------
+        const canvas = document.getElementById('glCanvas');
+        const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: true, alpha: false });
+        if (!gl) {
+            showToast('当前浏览器不支持 WebGL，无法启动引擎', 'error');
+            return;
+        }
+
+        const VS_QUAD = `
+            attribute vec2 aPos;
+            varying vec2 vUv;
+            void main() {
+                vUv = vec2(aPos.x * 0.5 + 0.5, 0.5 - aPos.y * 0.5);
+                gl_Position = vec4(aPos, 0.0, 1.0);
+            }
+        `;
+
+        // Pass 1 着色器：单层视差偏移 + 输出 Color 或 Unified Depth/ID/Mask
+        const FS_PASS1 = `
+            precision highp float;
+            varying vec2 vUv;
+
+            uniform sampler2D uRgbTex;
+            uniform sampler2D uDepthTex;
+            uniform vec2 uTexelSize;
+            uniform int uPassMode;       // 0 = 合成 Color, 1 = 合成 Depth/ID/Mask
+            uniform int uIsSky;          // 1 = 天空层 (无深度)
+            uniform float uLayerId;      // 0.0, 0.33, 0.66, 1.0
+            uniform float uZOffset;
+            uniform float uLayerAlpha;   // 用于分层剥离动画
+
+            uniform float uEnableParallax;
+            uniform vec2 uTilt;
+            uniform float uParallaxStrength;
+            uniform float uParallaxFocus;
+
+            // 单图模式远景抠背
+            uniform float uSingleMode;
+            uniform float uSingleCutout;
+            uniform float uSingleCutoff;
+
+            float sampleLayerDepth(vec2 uv, float alpha) {
+                float d = texture2D(uDepthTex, clamp(uv, 0.001, 0.999)).r;
+                // 半透明抗锯齿边缘向相邻不透明主体借用深度，防止边缘与主体分离产生重影
+                if (uSingleMode < 0.5 && alpha < 0.92) {
+                    vec2 t = uTexelSize * 1.5;
+                    vec2 uvL = clamp(uv + vec2(-t.x, 0.0), 0.001, 0.999);
+                    vec2 uvR = clamp(uv + vec2( t.x, 0.0), 0.001, 0.999);
+                    vec2 uvU = clamp(uv + vec2(0.0, -t.y), 0.001, 0.999);
+                    vec2 uvD = clamp(uv + vec2(0.0,  t.y), 0.001, 0.999);
+                    if (texture2D(uRgbTex, uvL).a > alpha) d = max(d, texture2D(uDepthTex, uvL).r);
+                    if (texture2D(uRgbTex, uvR).a > alpha) d = max(d, texture2D(uDepthTex, uvR).r);
+                    if (texture2D(uRgbTex, uvU).a > alpha) d = max(d, texture2D(uDepthTex, uvU).r);
+                    if (texture2D(uRgbTex, uvD).a > alpha) d = max(d, texture2D(uDepthTex, uvD).r);
+                }
+                return clamp(d + uZOffset, 0.0, 1.0);
+            }
+
+            // 返回 vec3(uv.x, uv.y, hitFlag)，hitFlag < 0.5 表示射线未命中该层（透明穿透）
+            vec3 calcParallaxRay(vec2 uv) {
+                if (uEnableParallax < 0.5) return vec3(uv, 1.0);
+                vec2 baseUv = (uv - 0.5) * 0.955 + 0.5;
+                if (uIsSky == 1) {
+                    // 天空层极轻微移动模拟无穷远
+                    return vec3(clamp(baseUv - uTilt * uParallaxStrength * 0.08, 0.001, 0.999), 1.0);
+                }
+                vec2 shift = uTilt * uParallaxStrength;
+                if (dot(shift, shift) < 0.0000002) {
+                    return vec3(baseUv, 1.0);
+                }
+
+                const int STEPS = 48;
+                float dz = 1.0 / float(STEPS);
+                float prevZ = 1.0;
+                float prevD = 0.0;
+                bool prevSolid = false;
+                bool hit = false;
+                float hitLo = 0.0;
+                float hitHi = 1.0;
+
+                for (int i = 0; i <= STEPS; i++) {
+                    float z = 1.0 - float(i) * dz;
+                    vec2 sUv = baseUv - shift * (z - uParallaxFocus);
+                    bool inBounds = (sUv.x >= 0.0 && sUv.x <= 1.0 && sUv.y >= 0.0 && sUv.y <= 1.0);
+                    float a = (!inBounds) ? 0.0 : ((uSingleMode > 0.5) ? 1.0 : texture2D(uRgbTex, sUv).a);
+
+                    if (a < 0.08) {
+                        // 细长镂空结构（如龙门架桁架、护栏、发丝）防穿透检测：
+                        // 上一步在实体上且当前步正好跨过该实体深度平面时，检验精确交点是否命中细杆
+                        if (prevSolid && z <= prevD) {
+                            float zHit = clamp(prevD, z, prevZ);
+                            vec2 testUv = baseUv - shift * (zHit - uParallaxFocus);
+                            if (testUv.x >= 0.0 && testUv.x <= 1.0 && testUv.y >= 0.0 && testUv.y <= 1.0
+                                && texture2D(uRgbTex, testUv).a >= 0.08) {
+                                return vec3(testUv, 1.0);
+                            }
+                        }
+                        prevSolid = false;
+                        prevZ = z;
+                        continue;
+                    }
+
+                    float d = sampleLayerDepth(sUv, a);
+                    if (z <= d) {
+                        // 仅当射线真正穿过物体表面（或在轮廓真实深度附近进入）时才算命中，
+                        // 防止射线从悬浮前景背后穿过时误撞假想侧壁产生重影
+                        if (prevSolid || uSingleMode > 0.5 || (d - z) <= dz * 2.5) {
+                            hit = true;
+                            hitLo = z;
+                            hitHi = prevZ;
+                            break;
+                        } else {
+                            prevSolid = false;
+                            prevZ = z;
+                            continue;
+                        }
+                    }
+                    prevSolid = true;
+                    prevD = d;
+                    prevZ = z;
+                }
+
+                if (!hit) {
+                    if (uSingleMode > 0.5) {
+                        return vec3(baseUv - shift * (0.0 - uParallaxFocus), 1.0);
+                    }
+                    return vec3(baseUv, 0.0);
+                }
+
+                // 5 步二分精修，消除阶梯感与边缘抖动
+                for (int j = 0; j < 5; j++) {
+                    float mid = 0.5 * (hitLo + hitHi);
+                    vec2 mUv = baseUv - shift * (mid - uParallaxFocus);
+                    if (mUv.x < 0.0 || mUv.x > 1.0 || mUv.y < 0.0 || mUv.y > 1.0) {
+                        hitHi = mid;
+                        continue;
+                    }
+                    float ma = (uSingleMode > 0.5) ? 1.0 : texture2D(uRgbTex, mUv).a;
+                    bool mHit = false;
+                    if (ma >= 0.08) {
+                        float md = sampleLayerDepth(mUv, ma);
+                        mHit = (mid <= md);
+                    }
+                    if (mHit) {
+                        hitLo = mid;
+                    } else {
+                        hitHi = mid;
+                    }
+                }
+
+                vec2 finalUv = baseUv - shift * (hitLo - uParallaxFocus);
+                return vec3(finalUv, 1.0);
+            }
+
+            void main() {
+                vec3 ray = calcParallaxRay(vUv);
+                if (ray.z < 0.5) discard;
+                vec2 uv = ray.xy;
+                if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) discard;
+
+                vec4 rgb = texture2D(uRgbTex, uv);
+                if (uIsSky == 1) {
+                    if (uPassMode == 0) {
+                        gl_FragColor = vec4(rgb.rgb, uLayerAlpha);
+                    } else {
+                        // 天空：Depth=0, LayerID=0, GeoMask=0
+                        gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+                    }
+                    return;
+                }
+
+                vec4 dep = texture2D(uDepthTex, uv);
+                float alpha = rgb.a * uLayerAlpha;
+                if (uSingleMode > 0.5) {
+                    alpha = 1.0;
+                } else {
+                    if (alpha < 0.03) discard;
+                }
+
+                float unifiedDepth = sampleLayerDepth(uv, rgb.a);
+                float geoMask = 1.0;
+
+                if (uSingleMode > 0.5) {
+                    float alphaSky = 1.0 - smoothstep(0.08, 0.85, dep.a);
+                    float cutSky = (uSingleCutout > 0.5) ? (1.0 - smoothstep(uSingleCutoff * 0.5, uSingleCutoff + 0.03, dep.r)) : 0.0;
+                    float skyM = max(alphaSky, cutSky);
+                    geoMask = 1.0 - skyM;
+                    unifiedDepth *= geoMask;
+                }
+
+                if (uPassMode == 0) {
+                    gl_FragColor = vec4(rgb.rgb, alpha);
+                } else {
+                    // 非透明几何像素写入统一深度、LayerID、几何遮罩
+                    if (alpha < 0.35 && uSingleMode < 0.5) discard;
+                    gl_FragColor = vec4(unifiedDepth, uLayerId, geoMask, 1.0);
+                }
+            }
+        `;
+
+        // Pass 2 着色器：读取 fboColor & fboDepth 执行全部 7 大后期特效
+        const FS_PASS2 = `
+            precision highp float;
+            varying vec2 vUv;
+
+            uniform sampler2D uColorFbo;
+            uniform sampler2D uDepthFbo;
+            uniform vec2 uTexelSize;
+            uniform float uTime;
+
+            // 1. 光照
+            uniform float uEnableLighting;
+            uniform vec2 uLightPos;
+            uniform float uLightZ;
+            uniform vec3 uLightColor;
+            uniform vec3 uAmbientColor;
+            uniform float uLightIntensity;
+            uniform float uLightRadius;
+            uniform float uAmbientIntensity;
+            uniform float uNormalStrength;
+            uniform float uDepthSmooth;
+            uniform float uShadowStrength;
+            uniform float uEnableRimLight;
+            uniform vec3 uRimColor;
+            uniform float uRimIntensity;
+
+            // 2. 景深
+            uniform float uEnableDof;
+            uniform float uFocusDepth;
+            uniform float uAperture;
+            uniform float uFocusRange;
+
+            // 4. 雷达切片
+            uniform float uEnableLidar;
+            uniform float uLidarSliceMode;
+            uniform vec3 uLidarColor;
+            uniform float uLidarSpeed;
+            uniform float uLidarPos;
+            uniform float uLidarWidth;
+
+            // 5. 距离雾与换天
+            uniform float uEnableFogSky;
+            uniform int uSkyStyle;
+            uniform vec3 uFogColor;
+            uniform float uFogDensity;
+            uniform float uFogStart;
+
+            // 6. 3D 空间粒子
+            uniform float uEnableParticles;
+            uniform int uParticlePreset;
+            uniform float uParticleDensity;
+            uniform float uParticleSpeed;
+
+            // 7. 分屏诊断
+            uniform float uEnableSplit;
+            uniform float uSplitPos;
+            uniform int uDiagMode;
+
+            // 采样辅助：FBO 垂直坐标与屏幕一致
+            vec2 fboUv(vec2 uv) {
+                return vec2(uv.x, 1.0 - uv.y);
+            }
+
+            vec4 sampleDepthData(vec2 uv) {
+                return texture2D(uDepthFbo, clamp(fboUv(uv), 0.001, 0.999));
+            }
+
+            vec3 sampleColor(vec2 uv) {
+                return texture2D(uColorFbo, clamp(fboUv(uv), 0.001, 0.999)).rgb;
+            }
+
+            float getDepth(vec2 uv) {
+                return sampleDepthData(uv).r;
+            }
+
+            float getDepthSmooth(vec2 uv) {
+                if (uDepthSmooth < 0.05) return getDepth(uv);
+                vec2 t = uTexelSize * uDepthSmooth * 2.2;
+                float c  = getDepth(uv) * 4.0;
+                float l  = getDepth(uv + vec2(-t.x, 0.0)) * 2.0;
+                float r  = getDepth(uv + vec2( t.x, 0.0)) * 2.0;
+                float u  = getDepth(uv + vec2(0.0, -t.y)) * 2.0;
+                float b  = getDepth(uv + vec2(0.0,  t.y)) * 2.0;
+                float tl = getDepth(uv + vec2(-t.x, -t.y));
+                float tr = getDepth(uv + vec2( t.x, -t.y));
+                float bl = getDepth(uv + vec2(-t.x,  t.y));
+                float br = getDepth(uv + vec2( t.x,  t.y));
+                return (c + l + r + u + b + tl + tr + bl + br) / 16.0;
+            }
+
+            vec3 getNormal(vec2 uv, float strength) {
+                if (strength < 0.01) return vec3(0.0, 0.0, 1.0);
+                vec2 t = uTexelSize * (1.5 + uDepthSmooth * 1.2);
+                float tl = getDepthSmooth(uv + vec2(-t.x, -t.y));
+                float l  = getDepthSmooth(uv + vec2(-t.x,  0.0));
+                float bl = getDepthSmooth(uv + vec2(-t.x,  t.y));
+                float tc = getDepthSmooth(uv + vec2( 0.0, -t.y));
+                float bc = getDepthSmooth(uv + vec2( 0.0,  t.y));
+                float tr = getDepthSmooth(uv + vec2( t.x, -t.y));
+                float r  = getDepthSmooth(uv + vec2( t.x,  0.0));
+                float br = getDepthSmooth(uv + vec2( t.x,  t.y));
+                float dx = (tr + 2.0 * r + br) - (tl + 2.0 * l + bl);
+                float dy = (bl + 2.0 * bc + br) - (tl + 2.0 * tc + tr);
+                return normalize(vec3(-dx * strength * 4.0, dy * strength * 4.0, 1.0));
+            }
+
+            float hash21(vec2 p) {
+                p = fract(p * vec2(123.34, 456.21));
+                p += dot(p, p + 45.32);
+                return fract(p.x * p.y);
+            }
+
+            float noise2D(vec2 p) {
+                vec2 i = floor(p);
+                vec2 f = fract(p);
+                vec2 u = f * f * (3.0 - 2.0 * f);
+                return mix(
+                    mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+                    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+                    u.y
+                );
+            }
+
+            float fbm(vec2 p) {
+                float v = 0.0, a = 0.5;
+                for (int i = 0; i < 4; i++) {
+                    v += a * noise2D(p);
+                    p *= 2.03;
+                    a *= 0.5;
+                }
+                return v;
+            }
+
+            // 屏幕空间平滑软阴影（32 步非线性步进 + IGN 抖动 + 软半影积分，消除分层条纹）
+            float computeShadow(vec2 uv, float fragZ, vec3 lightPos3D) {
+                if (uShadowStrength < 0.01) return 1.0;
+                vec3 startP = vec3(uv, fragZ + 0.020);
+                vec3 ray = lightPos3D - startP;
+                float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+                float occ = 0.0;
+                const int SHADOW_STEPS = 32;
+                for (int i = 1; i <= SHADOW_STEPS; i++) {
+                    float fi = (float(i) - jitter) / float(SHADOW_STEPS);
+                    // 非线性采样：近处接触阴影更密，远处过渡更柔和
+                    float t = fi * fi * 0.65 + fi * 0.35;
+                    vec3 sp = startP + ray * (t * 0.42);
+                    if (sp.x < 0.0 || sp.x > 1.0 || sp.y < 0.0 || sp.y > 1.0) break;
+                    float sceneZ = getDepth(sp.xy) * 0.75;
+                    // 随距离递增偏置，避免地面斜坡产生自阴影波纹
+                    float bias = 0.012 + t * 0.022;
+                    float diff = sceneZ - (sp.z + bias);
+                    if (diff > 0.0) {
+                        float penumbra = 0.035 + t * 0.11;
+                        float hit = smoothstep(0.0, penumbra, diff);
+                        float distFade = (1.0 - t * 0.65);
+                        occ += hit * distFade * 0.14;
+                        if (occ >= 1.2) break;
+                    }
+                }
+                float softOcc = 1.0 - exp(-occ * 1.85);
+                return mix(1.0, 1.0 - clamp(softOcc, 0.0, 0.88), uShadowStrength);
+            }
+
+            // 交互式大光圈景深 DoF
+            vec3 applyDof(vec2 uv, float centerDepth) {
+                float coc = max(0.0, abs(centerDepth - uFocusDepth) - uFocusRange) * uAperture * 18.0;
+                if (coc < 0.35) return sampleColor(uv);
+                vec3 acc = sampleColor(uv);
+                float wSum = 1.0;
+                float golden = 2.39996323;
+                for (int i = 1; i <= 24; i++) {
+                    float fi = float(i);
+                    float r = sqrt(fi / 24.0) * coc;
+                    float ang = fi * golden;
+                    vec2 sUv = clamp(uv + vec2(cos(ang), sin(ang)) * r * uTexelSize * 1.6, 0.002, 0.998);
+                    float sD = getDepth(sUv);
+                    float sCoc = max(0.0, abs(sD - uFocusDepth) - uFocusRange) * uAperture * 18.0;
+                    float w = (sD >= centerDepth - 0.04) ? 1.0 : clamp(sCoc / max(coc, 0.001), 0.15, 1.0);
+                    acc += sampleColor(sUv) * w;
+                    wSum += w;
+                }
+                return acc / wSum;
+            }
+
+            // 程序化风格天空
+            vec3 renderStyledSky(vec2 uv, vec3 origSky, out vec3 autoFog) {
+                float h = clamp(1.0 - uv.y * 1.2, 0.0, 1.0);
+                if (uSkyStyle == 0) {
+                    autoFog = uFogColor;
+                    return origSky;
+                } else if (uSkyStyle == 1) {
+                    // 赛博霓虹夜空
+                    vec3 base = mix(vec3(0.28, 0.05, 0.30), vec3(0.03, 0.03, 0.14), h);
+                    float cl = fbm(vec2(uv.x * 5.0 - uTime * 0.05, uv.y * 3.8));
+                    vec3 neon = mix(vec3(0.95, 0.15, 0.58), vec3(0.10, 0.85, 0.98), cl);
+                    autoFog = mix(uFogColor, vec3(0.24, 0.08, 0.30), 0.65);
+                    return base + neon * smoothstep(0.42, 0.85, cl) * 0.45;
+                } else if (uSkyStyle == 2) {
+                    // 落日余晖
+                    vec3 base = mix(vec3(1.0, 0.50, 0.22), vec3(0.20, 0.15, 0.42), pow(h, 0.75));
+                    float sun = exp(-length((uv - vec2(0.72, 0.26)) * vec2(1.5, 1.0)) * 5.5);
+                    autoFog = mix(uFogColor, vec3(0.86, 0.48, 0.30), 0.65);
+                    return base + vec3(1.0, 0.85, 0.55) * sun * 0.9;
+                } else if (uSkyStyle == 3) {
+                    // 极光星空
+                    vec3 base = mix(vec3(0.04, 0.08, 0.18), vec3(0.01, 0.02, 0.06), h);
+                    float aur = fbm(vec2(uv.x * 4.5 + uTime * 0.08, uv.y * 2.5 - uTime * 0.04));
+                    float band = smoothstep(0.45, 0.85, aur) * smoothstep(0.05, 0.65, h);
+                    vec3 aurCol = mix(vec3(0.08, 0.92, 0.65), vec3(0.50, 0.25, 0.95), sin(uv.x * 3.0 + uTime * 0.3) * 0.5 + 0.5);
+                    float stars = pow(hash21(floor(uv * 240.0)), 22.0);
+                    autoFog = mix(uFogColor, vec3(0.07, 0.15, 0.26), 0.65);
+                    return base + aurCol * band * 0.75 + vec3(stars * 1.4);
+                } else {
+                    // 清晨薄雾
+                    vec3 base = mix(vec3(0.80, 0.88, 0.94), vec3(0.48, 0.68, 0.86), h);
+                    autoFog = mix(uFogColor, vec3(0.78, 0.85, 0.92), 0.65);
+                    return base;
+                }
+            }
+
+            // 6 层真实深度遮挡 3D 粒子
+            vec3 renderParticles(vec2 uv, float sceneDepth) {
+                vec3 acc = vec3(0.0);
+                float aspect = uTexelSize.y / max(uTexelSize.x, 0.0001);
+                vec2 pUv = vec2(uv.x * aspect, uv.y);
+
+                for (int i = 0; i < 6; i++) {
+                    float fi = float(i);
+                    float layerZ = mix(0.18, 0.95, fi / 5.0);
+                    float vis = smoothstep(sceneDepth - 0.035, sceneDepth + 0.045, layerZ);
+                    if (vis < 0.01) continue;
+
+                    float scale = mix(17.0, 5.5, fi / 5.0);
+                    float spd = uParticleSpeed * mix(0.35, 1.15, fi / 5.0);
+                    vec2 move;
+                    if (uParticlePreset == 1) move = vec2(sin(uTime * 0.4 + fi * 1.7) * 0.35, -uTime * spd * 0.35);
+                    else if (uParticlePreset == 2) move = vec2(sin(uTime * 0.6 + fi * 2.1) * 0.45 + uTime * spd * 0.15, uTime * spd * 0.65);
+                    else if (uParticlePreset == 3) move = vec2(uTime * spd * 0.55 + sin(uTime * 0.9 + fi) * 0.4, uTime * spd * 0.55);
+                    else move = vec2(uTime * spd * 0.25, uTime * spd * 2.8);
+
+                    vec2 gUv = (pUv + vec2(fi * 0.37, fi * 0.23)) * scale - move;
+                    vec2 cid = floor(gUv);
+                    vec2 cf = fract(gUv) - 0.5;
+                    float rnd = hash21(cid + fi * 19.3);
+                    float rnd2 = hash21(cid * 1.7 + fi * 31.1);
+                    if (rnd < 0.42) continue;
+
+                    vec2 ctr = vec2((rnd - 0.7) * 0.9, (rnd2 - 0.5) * 0.55);
+                    vec2 d = cf - ctr;
+                    float sz = mix(0.05, 0.13, fi / 5.0);
+                    float shape = 0.0;
+                    vec3 pCol = vec3(1.0);
+
+                    if (uParticlePreset == 1) {
+                        float pulse = 0.55 + 0.45 * sin(uTime * 3.0 + rnd * 40.0);
+                        shape = exp(-dot(d, d) / max(sz * sz * 0.65, 0.0005)) * pulse;
+                        pCol = mix(vec3(1.0, 0.85, 0.42), vec3(0.42, 0.95, 1.0), step(0.75, rnd2));
+                    } else if (uParticlePreset == 2) {
+                        shape = smoothstep(sz * 1.3, sz * 0.2, length(d));
+                        pCol = vec3(0.94, 0.97, 1.0);
+                    } else if (uParticlePreset == 3) {
+                        float ang = uTime * (1.2 + rnd2) + rnd * 10.0;
+                        float cs = cos(ang), sn = sin(ang);
+                        vec2 rd = vec2(d.x * cs - d.y * sn, d.x * sn + d.y * cs);
+                        rd.x *= 1.9;
+                        shape = smoothstep(sz * 1.4, sz * 0.35, length(rd));
+                        pCol = mix(vec3(1.0, 0.72, 0.84), vec3(1.0, 0.90, 0.95), rnd2);
+                    } else {
+                        vec2 rd = vec2(d.x * 8.5 + d.y * 0.7, d.y * 0.85);
+                        shape = smoothstep(sz * 1.4, sz * 0.1, length(rd));
+                        pCol = mix(vec3(0.15, 0.90, 1.0), vec3(1.0, 0.25, 0.75), step(0.6, rnd2));
+                    }
+                    acc += pCol * shape * vis * uParticleDensity * mix(0.55, 1.15, fi / 5.0);
+                }
+                return acc;
+            }
+
+            void main() {
+                vec4 dData = sampleDepthData(vUv);
+                float depth = dData.r;
+                float layerId = dData.g;
+                float geoMask = dData.b; // 0 = 天空, 1 = 几何体
+                float skyMask = 1.0 - geoMask;
+                float smoothDepth = getDepthSmooth(vUv);
+
+                vec3 rawColor = sampleColor(vUv);
+                vec3 color = (uEnableDof > 0.5) ? applyDof(vUv, depth) : rawColor;
+
+                // 距离雾与换天
+                if (uEnableFogSky > 0.5) {
+                    vec3 fogCol;
+                    vec3 skyCol = renderStyledSky(vUv, rawColor, fogCol);
+                    float distF = clamp((uFogStart - smoothDepth) / max(uFogStart, 0.05), 0.0, 1.0);
+                    float fogAmt = 1.0 - exp(-pow(distF * 1.4, 2.0) * uFogDensity * 2.2);
+                    color = mix(color, fogCol, clamp(fogAmt, 0.0, 0.88) * geoMask);
+                    color = mix(color, skyCol, skyMask);
+                }
+
+                // 3D 动态光照（默认法线 0.0）
+                if (uEnableLighting > 0.5) {
+                    vec3 normal = getNormal(vUv, uNormalStrength);
+                    vec3 fragPos = vec3(vUv, smoothDepth * 0.75);
+                    vec3 lightPos3D = vec3(uLightPos, uLightZ);
+                    vec3 lVec = lightPos3D - fragPos;
+                    float dist = length(lVec) / max(uLightRadius, 0.1);
+                    vec3 L = normalize(lVec);
+
+                    float atten = 1.0 / (1.0 + 1.5 * dist + 2.2 * dist * dist);
+                    float ndl = max(dot(normal, L), 0.0);
+                    float diff = mix(0.38 + 0.62 * ndl, ndl, clamp(uNormalStrength * 0.4, 0.0, 1.0));
+                    float shadow = computeShadow(vUv, smoothDepth * 0.75, lightPos3D);
+
+                    vec3 ambient = color * uAmbientColor * (0.42 + uAmbientIntensity * 1.45);
+                    vec3 lit = color * uLightColor * diff * uLightIntensity * atten * shadow;
+
+                    // 冷暖轮廓补光（法线为 0 时依然能勾勒立体边缘）
+                    vec3 rimLit = vec3(0.0);
+                    if (uEnableRimLight > 0.5 && uRimIntensity > 0.01) {
+                        vec2 rt = uTexelSize * 3.0;
+                        float dL = getDepthSmooth(vUv + vec2(-rt.x, 0.0));
+                        float dR = getDepthSmooth(vUv + vec2( rt.x, 0.0));
+                        float dU = getDepthSmooth(vUv + vec2(0.0, -rt.y));
+                        float dD = getDepthSmooth(vUv + vec2(0.0,  rt.y));
+                        float edge = max(0.0, smoothDepth - min(min(dL, dR), min(dU, dD)));
+                        float rimMask = smoothstep(0.015, 0.13, edge);
+                        rimLit = uRimColor * rimMask * uRimIntensity * 1.3
+                               + color * uRimColor * 0.12 * uRimIntensity;
+                    }
+
+                    vec3 litFinal = ambient + lit + rimLit;
+                    vec3 skyKeep = (uEnableFogSky > 0.5) ? color : color * (0.35 + uAmbientIntensity * 0.7);
+                    color = mix(litFinal, skyKeep, skyMask);
+                }
+
+                // 3D 空间粒子
+                if (uEnableParticles > 0.5) {
+                    color += renderParticles(vUv, smoothDepth);
+                }
+
+                // 雷达扫描 & CT 切片
+                if (uEnableLidar > 0.5) {
+                    float center = (uLidarSliceMode > 0.5) ? uLidarPos : fract(1.0 - uTime * uLidarSpeed * 0.45);
+                    float dBand = abs(smoothDepth - center);
+                    float band = 1.0 - smoothstep(0.0, uLidarWidth, dBand);
+                    if (uLidarSliceMode > 0.5) {
+                        float contour = smoothstep(0.92, 0.99, abs(sin(smoothDepth * 55.0)));
+                        vec3 ghost = rawColor * 0.14 + uLidarColor * contour * 0.22;
+                        color = mix(ghost, rawColor * 1.15 + uLidarColor * 0.35, band);
+                    } else {
+                        float glow = exp(-dBand * 36.0);
+                        color = mix(color * 0.85, color + uLidarColor * 0.85, band * 0.55) + uLidarColor * glow * 0.85 * geoMask;
+                    }
+                }
+
+                // 分屏原理对比
+                if (uEnableSplit > 0.5 && vUv.x > uSplitPos) {
+                    if (uDiagMode == 0) {
+                        color = vec3(depth);
+                    } else if (uDiagMode == 1) {
+                        vec3 pN = getNormal(vUv, 2.2);
+                        color = pN * 0.5 + 0.5;
+                    } else if (uDiagMode == 2) {
+                        // 四层 ID 彩色可视化：天空=天蓝, 背景=翠绿, 中景=靛蓝, 前景=品红
+                        if (layerId < 0.15) color = vec3(0.22, 0.74, 0.97);
+                        else if (layerId < 0.50) color = vec3(0.20, 0.83, 0.60);
+                        else if (layerId < 0.82) color = vec3(0.51, 0.55, 0.97);
+                        else color = vec3(0.91, 0.47, 0.97);
+                    } else {
+                        color = rawColor;
+                    }
+                }
+
+                gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+            }
+        `;
+
+        function buildProgram(vsSrc, fsSrc) {
+            const vs = gl.createShader(gl.VERTEX_SHADER);
+            gl.shaderSource(vs, vsSrc);
+            gl.compileShader(vs);
+            if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS)) {
+                console.error('VS Error:', gl.getShaderInfoLog(vs));
+                return null;
+            }
+            const fs = gl.createShader(gl.FRAGMENT_SHADER);
+            gl.shaderSource(fs, fsSrc);
+            gl.compileShader(fs);
+            if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+                console.error('FS Error:', gl.getShaderInfoLog(fs));
+                showToast('着色器编译失败，请查看控制台', 'error');
+                return null;
+            }
+            const p = gl.createProgram();
+            gl.attachShader(p, vs);
+            gl.attachShader(p, fs);
+            gl.linkProgram(p);
+            if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+                console.error('Link Error:', gl.getProgramInfoLog(p));
+                return null;
+            }
+            return p;
+        }
+
+        const prog1 = buildProgram(VS_QUAD, FS_PASS1);
+        const prog2 = buildProgram(VS_QUAD, FS_PASS2);
+
+        // 全屏四边形缓冲
+        const quadBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+        function bindQuad(prog) {
+            const loc = gl.getAttribLocation(prog, 'aPos');
+            gl.enableVertexAttribArray(loc);
+            gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        }
+
+        // Uniform 缓存
+        const U1 = {};
+        ['uRgbTex','uDepthTex','uTexelSize','uPassMode','uIsSky','uLayerId','uZOffset','uLayerAlpha','uEnableParallax','uTilt','uParallaxStrength','uParallaxFocus','uSingleMode','uSingleCutout','uSingleCutoff']
+            .forEach(n => U1[n] = gl.getUniformLocation(prog1, n));
+
+        const U2 = {};
+        ['uColorFbo','uDepthFbo','uTexelSize','uTime','uEnableLighting','uLightPos','uLightZ','uLightColor','uAmbientColor','uLightIntensity','uLightRadius','uAmbientIntensity','uNormalStrength','uDepthSmooth','uShadowStrength','uEnableRimLight','uRimColor','uRimIntensity','uEnableDof','uFocusDepth','uAperture','uFocusRange','uEnableLidar','uLidarSliceMode','uLidarColor','uLidarSpeed','uLidarPos','uLidarWidth','uEnableFogSky','uSkyStyle','uFogColor','uFogDensity','uFogStart','uEnableParticles','uParticlePreset','uParticleDensity','uParticleSpeed','uEnableSplit','uSplitPos','uDiagMode']
+            .forEach(n => U2[n] = gl.getUniformLocation(prog2, n));
+
+        // 纹理工厂
+        function makeTex() {
+            const t = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, t);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            // 1x1 占位像素防止未加载报错
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+            return t;
+        }
+
+        const textures = {
+            skyRgb: makeTex(),
+            bgRgb: makeTex(),
+            bgDepth: makeTex(),
+            midRgb: makeTex(),
+            midDepth: makeTex(),
+            fgRgb: makeTex(),
+            fgDepth: makeTex(),
+            singleRgb: makeTex(),
+            singleDepth: makeTex()
+        };
+
+        // 离屏 FBO：fboColor 与 fboDepth
+        let fboColor = null, fboColorTex = null;
+        let fboDepth = null, fboDepthTex = null;
+
+        function createFbo(w, h) {
+            const tex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+
+            const fbo = gl.createFramebuffer();
+            gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            return { fbo, tex };
+        }
+
+        function resizeBuffers(w, h) {
+            state.width = w;
+            state.height = h;
+            canvas.width = w;
+            canvas.height = h;
+            if (fboColor) { gl.deleteFramebuffer(fboColor); gl.deleteTexture(fboColorTex); }
+            if (fboDepth) { gl.deleteFramebuffer(fboDepth); gl.deleteTexture(fboDepthTex); }
+            const c = createFbo(w, h);
+            fboColor = c.fbo; fboColorTex = c.tex;
+            const d = createFbo(w, h);
+            fboDepth = d.fbo; fboDepthTex = d.tex;
+        }
+
+        // ---------------------------------------------------------------------
+        // 4. 上传图片到指定槽位
+        // ---------------------------------------------------------------------
+        function uploadSlotImage(slot, img, dataUrl) {
+            state.assets[slot] = dataUrl;
+            const thumb = document.getElementById(`thumb-${slot}`);
+            if (thumb) thumb.src = dataUrl;
+
+            // 若是主画幅参考图层，自动同步画布宽高比
+            const isMasterSize = (state.arch === '4layer' && (slot === 'bgRgb' || slot === 'midRgb' || slot === 'fgRgb'))
+                              || (state.arch === 'single' && slot === 'singleRgb');
+            if (isMasterSize && img.naturalWidth > 0) {
+                const nw = img.naturalWidth;
+                const nh = img.naturalHeight;
+                // 限制最大内部渲染边长 1920 兼顾高清与流畅帧率
+                const scale = Math.min(1, 1920 / Math.max(nw, nh));
+                const rw = Math.round(nw * scale);
+                const rh = Math.round(nh * scale);
+                if (rw !== state.width || rh !== state.height) {
+                    resizeBuffers(rw, rh);
+                }
+            }
+
+            gl.bindTexture(gl.TEXTURE_2D, textures[slot]);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+            try {
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+            } catch (err) {
+                console.error(`纹理上传失败 [${slot}]:`, err);
+                throw err;
+            }
+        }
+
+        function loadDataUrlToSlot(slot, srcUrl) {
+            return new Promise((resolve) => {
+                if (!srcUrl) { resolve(null); return; }
+                const im = new Image();
+                if (!srcUrl.startsWith('data:') && !srcUrl.startsWith('blob:')) {
+                    im.crossOrigin = 'anonymous';
+                }
+                im.onload = () => {
+                    try {
+                        uploadSlotImage(slot, im, srcUrl);
+                        resolve(im);
+                    } catch (err) {
+                        resolve(null);
+                    }
+                };
+                im.onerror = () => resolve(null);
+                im.src = srcUrl;
+            });
+        }
+
+        // 默认静态图层路径（适配 GitHub Pages / 本地静态服务器）
+        const DEFAULT_STATIC_ASSETS = {
+            skyRgb: './assets/bgsky.jpeg',
+            bgRgb: './assets/bg.png',
+            bgDepth: './assets/bgdepth.png',
+            midRgb: './assets/geminicar.png',
+            midDepth: './assets/geminicardepth.png',
+            fgRgb: './assets/geminicat.png',
+            fgDepth: './assets/geminicatdepth.png'
+        };
+
+        async function loadDefaultStaticScene() {
+            const keys = Object.keys(DEFAULT_STATIC_ASSETS);
+            const loadedImgs = {};
+            const results = await Promise.all(
+                keys.map(async (k) => {
+                    const img = await loadDataUrlToSlot(k, DEFAULT_STATIC_ASSETS[k]);
+                    loadedImgs[k] = img;
+                    return !!img;
+                })
+            );
+            const okCount = results.filter(Boolean).length;
+            if (okCount === 0) {
+                return false;
+            }
+
+            // 同步合成单图模式的默认图（供切换「单图模式」时直接体验）
+            try {
+                const refImg = loadedImgs.bgRgb || loadedImgs.midRgb || loadedImgs.fgRgb || loadedImgs.skyRgb;
+                if (refImg && refImg.naturalWidth > 0) {
+                    const scale = Math.min(1, 1920 / Math.max(refImg.naturalWidth, refImg.naturalHeight));
+                    const w = Math.round(refImg.naturalWidth * scale);
+                    const h = Math.round(refImg.naturalHeight * scale);
+
+                    const cRgb = document.createElement('canvas');
+                    cRgb.width = w; cRgb.height = h;
+                    const ctxRgb = cRgb.getContext('2d');
+                    if (loadedImgs.skyRgb) ctxRgb.drawImage(loadedImgs.skyRgb, 0, 0, w, h);
+                    if (loadedImgs.bgRgb)  ctxRgb.drawImage(loadedImgs.bgRgb, 0, 0, w, h);
+                    if (loadedImgs.midRgb) ctxRgb.drawImage(loadedImgs.midRgb, 0, 0, w, h);
+                    if (loadedImgs.fgRgb)  ctxRgb.drawImage(loadedImgs.fgRgb, 0, 0, w, h);
+
+                    const cDep = document.createElement('canvas');
+                    cDep.width = w; cDep.height = h;
+                    const ctxDep = cDep.getContext('2d');
+                    ctxDep.fillStyle = '#000';
+                    ctxDep.fillRect(0, 0, w, h);
+
+                    const cMask = document.createElement('canvas');
+                    cMask.width = w; cMask.height = h;
+                    const ctxMask = cMask.getContext('2d');
+                    const drawMaskedDepth = (depImg, rgbImg) => {
+                        if (!depImg) return;
+                        if (!rgbImg) { ctxDep.drawImage(depImg, 0, 0, w, h); return; }
+                        ctxMask.clearRect(0, 0, w, h);
+                        ctxMask.globalCompositeOperation = 'source-over';
+                        ctxMask.drawImage(depImg, 0, 0, w, h);
+                        ctxMask.globalCompositeOperation = 'destination-in';
+                        ctxMask.drawImage(rgbImg, 0, 0, w, h);
+                        ctxDep.drawImage(cMask, 0, 0, w, h);
+                    };
+                    drawMaskedDepth(loadedImgs.bgDepth, loadedImgs.bgRgb);
+                    drawMaskedDepth(loadedImgs.midDepth, loadedImgs.midRgb);
+                    drawMaskedDepth(loadedImgs.fgDepth, loadedImgs.fgRgb);
+
+                    await Promise.all([
+                        loadDataUrlToSlot('singleRgb', cRgb.toDataURL('image/jpeg', 0.9)),
+                        loadDataUrlToSlot('singleDepth', cDep.toDataURL('image/png'))
+                    ]);
+                }
+            } catch (err) {
+                console.warn('合成单图模式预览跳过:', err);
+            }
+            return true;
+        }
+
+        // ---------------------------------------------------------------------
+        // 5. 生成内置四层真·2.5D 演示场景（7 张图开箱即玩）
+        // ---------------------------------------------------------------------
+        function generateProceduralDemo() {
+            const w = 1280, h = 768;
+            resizeBuffers(w, h);
+
+            function mk() {
+                const c = document.createElement('canvas');
+                c.width = w; c.height = h;
+                return [c, c.getContext('2d')];
+            }
+
+            // 1) Layer 1: 天空 RGB
+            const [cSky, ctxSky] = mk();
+            const gSky = ctxSky.createLinearGradient(0, 0, 0, h);
+            gSky.addColorStop(0, '#1d4ed8');
+            gSky.addColorStop(0.55, '#60a5fa');
+            gSky.addColorStop(1, '#e0f2fe');
+            ctxSky.fillStyle = gSky;
+            ctxSky.fillRect(0, 0, w, h);
+            ctxSky.fillStyle = 'rgba(255,255,255,0.65)';
+            [[240,140,120,38],[560,110,160,44],[960,165,140,40],[1120,120,90,30]].forEach(([x,y,rx,ry]) => {
+                ctxSky.beginPath(); ctxSky.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctxSky.fill();
+            });
+
+            // 2) Layer 2: 赛道与维修区背景 RGB（上方天空真透明）+ Depth
+            const [cBg, ctxBg] = mk();
+            const [cBgD, ctxBgD] = mk();
+            ctxBg.clearRect(0, 0, w, h);
+            ctxBgD.clearRect(0, 0, w, h);
+
+            // 远处看台
+            ctxBg.fillStyle = '#334155';
+            ctxBg.beginPath(); ctxBg.moveTo(860, 290); ctxBg.lineTo(w, 175); ctxBg.lineTo(w, 380); ctxBg.lineTo(860, 380); ctxBg.fill();
+            ctxBgD.fillStyle = 'rgb(52,52,52)';
+            ctxBgD.beginPath(); ctxBgD.moveTo(860, 290); ctxBgD.lineTo(w, 175); ctxBgD.lineTo(w, 380); ctxBgD.lineTo(860, 380); ctxBgD.fill();
+
+            // 赛道地面
+            const gRoad = ctxBg.createLinearGradient(0, 370, 0, h);
+            gRoad.addColorStop(0, '#475569'); gRoad.addColorStop(1, '#1e293b');
+            ctxBg.fillStyle = gRoad;
+            ctxBg.fillRect(0, 370, w, h - 370);
+            ctxBg.fillStyle = '#e2e8f0';
+            ctxBg.beginPath(); ctxBg.moveTo(760, 370); ctxBg.lineTo(780, 370); ctxBg.lineTo(660, h); ctxBg.lineTo(620, h); ctxBg.fill();
+
+            const gRoadD = ctxBgD.createLinearGradient(0, 370, 0, h);
+            gRoadD.addColorStop(0, 'rgb(58,58,58)'); gRoadD.addColorStop(1, 'rgb(235,235,235)');
+            ctxBgD.fillStyle = gRoadD;
+            ctxBgD.fillRect(0, 370, w, h - 370);
+
+            // 左侧维修区立柱
+            for (let i = 0; i < 4; i++) {
+                const px = 20 + i * 118, pw = 54 - i * 8, ph = 420 - i * 60, py = 20 + i * 35;
+                ctxBg.fillStyle = ['#cbd5e1','#94a3b8','#64748b','#475569'][i];
+                ctxBg.fillRect(px, py, pw, ph);
+                const dv = [165, 130, 98, 72][i];
+                ctxBgD.fillStyle = `rgb(${dv},${dv},${dv})`;
+                ctxBgD.fillRect(px, py, pw, ph);
+            }
+
+            // 3) Layer 3: 中景紫粉超跑 RGB (真透明底) + Depth
+            const [cMid, ctxMid] = mk();
+            const [cMidD, ctxMidD] = mk();
+            const gCar = ctxMid.createLinearGradient(220, 360, 1080, 580);
+            gCar.addColorStop(0, '#312e81'); gCar.addColorStop(0.55, '#6366f1'); gCar.addColorStop(1, '#ec4899');
+            ctxMid.fillStyle = gCar;
+            ctxMid.beginPath(); ctxMid.roundRect(180, 390, 880, 200, [110, 80, 32, 32]); ctxMid.fill();
+            ctxMid.fillStyle = '#0f172a';
+            ctxMid.beginPath(); ctxMid.roundRect(380, 320, 420, 100, [65, 65, 12, 12]); ctxMid.fill();
+            // 尾翼
+            ctxMid.fillStyle = '#1e1b4b';
+            ctxMid.fillRect(920, 295, 210, 24);
+            ctxMid.fillRect(985, 315, 22, 85);
+            // 车轮
+            [360, 910].forEach(cx => {
+                ctxMid.fillStyle = '#0f172a'; ctxMid.beginPath(); ctxMid.arc(cx, 585, 74, 0, Math.PI * 2); ctxMid.fill();
+                ctxMid.fillStyle = '#94a3b8'; ctxMid.beginPath(); ctxMid.arc(cx, 585, 40, 0, Math.PI * 2); ctxMid.fill();
+            });
+
+            const gCarD = ctxMidD.createLinearGradient(180, 580, 1100, 320);
+            gCarD.addColorStop(0, 'rgb(205,205,205)'); gCarD.addColorStop(1, 'rgb(128,128,128)');
+            ctxMidD.fillStyle = gCarD;
+            ctxMidD.beginPath(); ctxMidD.roundRect(180, 390, 880, 200, [110, 80, 32, 32]); ctxMidD.fill();
+            ctxMidD.beginPath(); ctxMidD.roundRect(380, 320, 420, 100, [65, 65, 12, 12]); ctxMidD.fill();
+            ctxMidD.fillStyle = 'rgb(118,118,118)';
+            ctxMidD.fillRect(920, 295, 210, 24);
+            ctxMidD.fillRect(985, 315, 22, 85);
+            [360, 910].forEach((cx, idx) => {
+                ctxMidD.fillStyle = idx === 0 ? 'rgb(208,208,208)' : 'rgb(138,138,138)';
+                ctxMidD.beginPath(); ctxMidD.arc(cx, 585, 74, 0, Math.PI * 2); ctxMidD.fill();
+            });
+
+            // 4) Layer 4: 前景撑伞人物剪影 RGB (真透明底) + Depth
+            const [cFg, ctxFg] = mk();
+            const [cFgD, ctxFgD] = mk();
+            // 雨伞
+            ctxFg.fillStyle = '#4c1d95';
+            ctxFg.beginPath(); ctxFg.arc(640, 215, 165, Math.PI, 0); ctxFg.closePath(); ctxFg.fill();
+            // 头部与身体
+            const gHero = ctxFg.createLinearGradient(580, 200, 720, 680);
+            gHero.addColorStop(0, '#c084fc'); gHero.addColorStop(0.5, '#f472b6'); gHero.addColorStop(1, '#e2e8f0');
+            ctxFg.fillStyle = gHero;
+            ctxFg.beginPath(); ctxFg.arc(645, 245, 52, 0, Math.PI * 2); ctxFg.fill();
+            ctxFg.beginPath(); ctxFg.roundRect(600, 305, 92, 180, 32); ctxFg.fill();
+            ctxFg.beginPath(); ctxFg.roundRect(615, 470, 34, 210, 16); ctxFg.fill();
+            ctxFg.beginPath(); ctxFg.roundRect(665, 475, 34, 225, 16); ctxFg.fill();
+
+            ctxFgD.fillStyle = 'rgb(215,215,215)';
+            ctxFgD.beginPath(); ctxFgD.arc(640, 215, 165, Math.PI, 0); ctxFgD.closePath(); ctxFgD.fill();
+            ctxFgD.fillStyle = 'rgb(236,236,236)';
+            ctxFgD.beginPath(); ctxFgD.arc(645, 245, 52, 0, Math.PI * 2); ctxFgD.fill();
+            ctxFgD.beginPath(); ctxFgD.roundRect(600, 305, 92, 180, 32); ctxFgD.fill();
+            ctxFgD.fillStyle = 'rgb(244,244,244)';
+            ctxFgD.beginPath(); ctxFgD.roundRect(615, 470, 34, 210, 16); ctxFgD.fill();
+            ctxFgD.beginPath(); ctxFgD.roundRect(665, 475, 34, 225, 16); ctxFgD.fill();
+
+            // 同步生成单图模式演示
+            const [cSingle, ctxSingle] = mk();
+            const [cSingleD, ctxSingleD] = mk();
+            ctxSingle.drawImage(cSky, 0, 0); ctxSingle.drawImage(cBg, 0, 0); ctxSingle.drawImage(cMid, 0, 0); ctxSingle.drawImage(cFg, 0, 0);
+            ctxSingleD.drawImage(cBgD, 0, 0); ctxSingleD.drawImage(cMidD, 0, 0); ctxSingleD.drawImage(cFgD, 0, 0);
+
+            Promise.all([
+                loadDataUrlToSlot('skyRgb', cSky.toDataURL('image/jpeg', 0.9)),
+                loadDataUrlToSlot('bgRgb', cBg.toDataURL('image/png')),
+                loadDataUrlToSlot('bgDepth', cBgD.toDataURL('image/png')),
+                loadDataUrlToSlot('midRgb', cMid.toDataURL('image/png')),
+                loadDataUrlToSlot('midDepth', cMidD.toDataURL('image/png')),
+                loadDataUrlToSlot('fgRgb', cFg.toDataURL('image/png')),
+                loadDataUrlToSlot('fgDepth', cFgD.toDataURL('image/png')),
+                loadDataUrlToSlot('singleRgb', cSingle.toDataURL('image/jpeg', 0.9)),
+                loadDataUrlToSlot('singleDepth', cSingleD.toDataURL('image/png'))
+            ]);
+        }
+
+        // ---------------------------------------------------------------------
+        // 6. 文件上传、单槽位拖放、全局拖放自动识别
+        // ---------------------------------------------------------------------
+        function readAsDataUrl(file) {
+            return new Promise((res, rej) => {
+                const r = new FileReader();
+                r.onload = e => res(e.target.result);
+                r.onerror = rej;
+                r.readAsDataURL(file);
+            });
+        }
+
+        function isGrayscaleImg(img) {
+            const c = document.createElement('canvas');
+            c.width = 48; c.height = 48;
+            const ctx = c.getContext('2d');
+            ctx.drawImage(img, 0, 0, 48, 48);
+            const d = ctx.getImageData(0, 0, 48, 48).data;
+            let diff = 0, cnt = 0;
+            for (let i = 0; i < d.length; i += 4) {
+                if (d[i + 3] > 200) {
+                    diff += Math.abs(d[i] - d[i + 1]) + Math.abs(d[i + 1] - d[i + 2]);
+                    cnt++;
+                }
+            }
+            return cnt > 0 && (diff / cnt) < 15;
+        }
+
+        async function assignFileToSlot(slot, file) {
+            if (!file || !file.type.startsWith('image/')) return;
+            const url = await readAsDataUrl(file);
+            await loadDataUrlToSlot(slot, url);
+            showToast(`已载入 [${slot}]：${file.name}`, 'success');
+        }
+
+        // 绑定每个槽位的点击与拖放
+        document.querySelectorAll('.slot-drop').forEach(el => {
+            const slot = el.dataset.slot;
+            const input = el.querySelector('.slot-input');
+            el.addEventListener('click', () => input.click());
+            input.addEventListener('change', e => {
+                if (e.target.files[0]) assignFileToSlot(slot, e.target.files[0]);
+                e.target.value = '';
+            });
+            el.addEventListener('dragover', e => {
+                e.preventDefault();
+                e.stopPropagation();
+                el.classList.add('ring-2', 'ring-indigo-400');
+            });
+            el.addEventListener('dragleave', () => el.classList.remove('ring-2', 'ring-indigo-400'));
+            el.addEventListener('drop', e => {
+                e.preventDefault();
+                e.stopPropagation();
+                el.classList.remove('ring-2', 'ring-indigo-400');
+                document.getElementById('globalDropOverlay').classList.add('hidden');
+                if (e.dataTransfer?.files?.[0]) assignFileToSlot(slot, e.dataTransfer.files[0]);
+            });
+        });
+
+        // 全局拖放（单图模式自动配对，四层模式提示或按文件名识别）
+        let dragDepth = 0;
+        const dropOverlay = document.getElementById('globalDropOverlay');
+        window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; dropOverlay.classList.remove('hidden'); });
+        window.addEventListener('dragleave', e => { e.preventDefault(); dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) dropOverlay.classList.add('hidden'); });
+        window.addEventListener('dragover', e => e.preventDefault());
+        window.addEventListener('drop', async e => {
+            e.preventDefault();
+            dragDepth = 0;
+            dropOverlay.classList.add('hidden');
+            const files = Array.from(e.dataTransfer?.files || []).filter(f => f.type.startsWith('image/'));
+            if (!files.length) return;
+
+            for (const f of files) {
+                const url = await readAsDataUrl(f);
+                const img = await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.src = url; });
+                const isDep = f.name.toLowerCase().includes('depth') || isGrayscaleImg(img);
+                if (state.arch === 'single') {
+                    const slot = isDep ? 'singleDepth' : 'singleRgb';
+                    uploadSlotImage(slot, img, url);
+                    showToast(`单图模式自动识别为 ${isDep ? '深度图' : '彩色原图'}：${f.name}`, 'success');
+                } else {
+                    const slot = isDep ? 'bgDepth' : 'bgRgb';
+                    uploadSlotImage(slot, img, url);
+                    showToast(`已载入背景层（精准导入请直接拖到右侧对应槽位）`, 'info');
+                }
+            }
+        });
+
+        // ---------------------------------------------------------------------
+        // 7. UI 控件与模式切换
+        // ---------------------------------------------------------------------
+        function setArch(arch) {
+            state.arch = arch;
+            const is4 = arch === '4layer';
+            document.getElementById('fourLayerManager').classList.toggle('hidden', !is4);
+            document.getElementById('singleLayerManager').classList.toggle('hidden', is4);
+            document.getElementById('btnArch4Layer').className = is4
+                ? 'py-1.5 px-2 text-[11px] font-semibold rounded-lg bg-indigo-600/35 text-indigo-200 border border-indigo-400/50 transition'
+                : 'py-1.5 px-2 text-[11px] font-medium rounded-lg text-slate-400 hover:text-white border border-transparent transition';
+            document.getElementById('btnArchSingle').className = !is4
+                ? 'py-1.5 px-2 text-[11px] font-semibold rounded-lg bg-indigo-600/35 text-indigo-200 border border-indigo-400/50 transition'
+                : 'py-1.5 px-2 text-[11px] font-medium rounded-lg text-slate-400 hover:text-white border border-transparent transition';
+            document.getElementById('archBadge').textContent = is4 ? '4-Layer FBO 零撕裂' : '单图双通道模式';
+        }
+        document.getElementById('btnArch4Layer').addEventListener('click', () => setArch('4layer'));
+        document.getElementById('btnArchSingle').addEventListener('click', () => setArch('single'));
+
+        // 图层眼睛开关
+        document.querySelectorAll('.eye-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const k = btn.dataset.eye;
+                state.layerVisible[k] = !state.layerVisible[k];
+                const vis = state.layerVisible[k];
+                btn.textContent = vis ? '👁️ 显示' : '🙈 隐藏';
+                btn.className = vis
+                    ? 'eye-btn px-2 py-0.5 rounded-md text-[11px] bg-indigo-500/20 text-indigo-200 border border-indigo-400/40'
+                    : 'eye-btn px-2 py-0.5 rounded-md text-[11px] bg-slate-800 text-slate-500 border border-studio-border';
+            });
+        });
+
+        // 折叠右侧面板
+        document.getElementById('togglePanelBtn').addEventListener('click', () => {
+            document.getElementById('controlPanel').classList.toggle('hidden');
+        });
+
+        // 折叠/展开「自定义素材与图层管理」
+        const toggleAssetManagerBtn = document.getElementById('toggleAssetManagerBtn');
+        const assetManagerBody = document.getElementById('assetManagerBody');
+        const assetManagerChevron = document.getElementById('assetManagerChevron');
+        toggleAssetManagerBtn.addEventListener('click', () => {
+            const willOpen = assetManagerBody.classList.contains('hidden');
+            assetManagerBody.classList.toggle('hidden', !willOpen);
+            assetManagerChevron.classList.toggle('rotate-180', willOpen);
+            toggleAssetManagerBtn.setAttribute('aria-expanded', String(willOpen));
+        });
+
+        // 顶部 7 大模式切换
+        function switchMode(mode) {
+            state.mode = mode;
+            document.querySelectorAll('.mode-tab').forEach(btn => {
+                const active = btn.dataset.mode === mode;
+                btn.className = active
+                    ? 'mode-tab px-2.5 py-1.5 text-xs font-medium rounded-lg border border-indigo-400/60 bg-indigo-600/30 text-white shadow-sm shadow-indigo-500/20 transition-all whitespace-nowrap flex items-center gap-1.5'
+                    : 'mode-tab px-2.5 py-1.5 text-xs font-medium rounded-lg border border-studio-border bg-studio-card/70 text-slate-300 hover:text-white hover:bg-studio-card transition-all whitespace-nowrap flex items-center gap-1.5';
+            });
+
+            // 激活对应主特效，同时保持 2.5D 视差可用
+            if (mode === 'lighting') { state.enableLighting = true; state.enableDof = false; state.enableLidar = false; }
+            else if (mode === 'dof') { state.enableDof = true; state.enableLidar = false; }
+            else if (mode === 'parallax') { state.enableParallax = true; }
+            else if (mode === 'lidar') { state.enableLidar = true; }
+            else if (mode === 'fogsky') { state.enableFogSky = true; }
+            else if (mode === 'particles') { state.enableParticles = true; }
+            else if (mode === 'split') { state.enableSplit = true; }
+
+            syncCheckboxesFromState();
+
+            // 仅展开当前模式对应的效果面板（视差与分屏常驻）
+            document.querySelectorAll('.effect-panel').forEach(sec => {
+                sec.classList.toggle('hidden', sec.id !== `panel-${mode}`);
+            });
+
+            const tip = EDU_TIPS[mode] || EDU_TIPS.lighting;
+            document.getElementById('eduIcon').textContent = tip.icon;
+            document.getElementById('eduTitle').textContent = tip.title;
+            document.getElementById('eduDesc').textContent = tip.desc;
+            document.getElementById('eduHint').textContent = tip.hint;
+            updateOverlays();
+        }
+
+        document.querySelectorAll('.mode-tab').forEach(btn => btn.addEventListener('click', () => switchMode(btn.dataset.mode)));
+
+        function syncCheckboxesFromState() {
+            document.getElementById('enableLighting').checked = state.enableLighting;
+            document.getElementById('enableDof').checked = state.enableDof;
+            document.getElementById('enableParallax').checked = state.enableParallax;
+            document.getElementById('enableLidar').checked = state.enableLidar;
+            document.getElementById('enableFogSky').checked = state.enableFogSky;
+            document.getElementById('enableParticles').checked = state.enableParticles;
+            document.getElementById('enableSplit').checked = state.enableSplit;
+        }
+
+        // 灯光预设
+        window.applyLightPreset = function(name) {
+            const presets = {
+                torch:  { lc: '#ffd9a0', ac: '#1e294a', rc: '#38bdf8', li: 1.85, ai: 0.38, sh: 0.70, ri: 0.55 },
+                cyber:  { lc: '#f43f9e', ac: '#0d3b66', rc: '#22d3ee', li: 2.35, ai: 0.45, sh: 0.72, ri: 0.95 },
+                sunset: { lc: '#ff8a3d', ac: '#3b2754', rc: '#fbbf24', li: 1.95, ai: 0.42, sh: 0.65, ri: 0.65 },
+                ice:    { lc: '#bae6fd', ac: '#334155', rc: '#818cf8', li: 1.65, ai: 0.55, sh: 0.45, ri: 0.55 }
+            };
+            const p = presets[name];
+            if (!p) return;
+            state.lightColor = hexToRgb01(p.lc);
+            state.ambientColor = hexToRgb01(p.ac);
+            state.rimColor = hexToRgb01(p.rc);
+            state.lightIntensity = p.li;
+            state.ambientIntensity = p.ai;
+            state.shadowStrength = p.sh;
+            state.rimIntensity = p.ri;
+
+            document.getElementById('lightColor').value = p.lc;
+            document.getElementById('ambientColor').value = p.ac;
+            document.getElementById('rimColor').value = p.rc;
+            document.getElementById('lightIntensity').value = p.li;
+            document.getElementById('valLightIntensity').textContent = p.li.toFixed(2);
+            document.getElementById('ambientIntensity').value = p.ai;
+            document.getElementById('valAmbientIntensity').textContent = p.ai.toFixed(2);
+            document.getElementById('shadowStrength').value = p.sh;
+            document.getElementById('valShadowStrength').textContent = p.sh.toFixed(2);
+            document.getElementById('rimIntensity').value = p.ri;
+            document.getElementById('valRimIntensity').textContent = p.ri.toFixed(2);
+            updateOverlays();
+        };
+
+        // 滑块通用绑定
+        function bindRange(id, labelId, setter, digits = 2) {
+            const el = document.getElementById(id);
+            const lb = document.getElementById(labelId);
+            if (!el) return;
+            el.addEventListener('input', () => {
+                const v = parseFloat(el.value);
+                setter(v);
+                if (lb) lb.textContent = v.toFixed(digits);
+            });
+        }
+
+        bindRange('zOffsetFg', 'valZOffsetFg', v => state.zOffset.fg = v, 2);
+        bindRange('zOffsetMid', 'valZOffsetMid', v => state.zOffset.mid = v, 2);
+        bindRange('zOffsetBg', 'valZOffsetBg', v => state.zOffset.bg = v, 2);
+        bindRange('singleCutoff', 'valSingleCutoff', v => state.singleCutoff = v, 2);
+
+        bindRange('lightZ', 'valLightZ', v => state.lightZ = v, 2);
+        bindRange('lightIntensity', 'valLightIntensity', v => state.lightIntensity = v, 2);
+        bindRange('lightRadius', 'valLightRadius', v => state.lightRadius = v, 2);
+        bindRange('normalStrength', 'valNormalStrength', v => state.normalStrength = v, 1);
+        bindRange('depthSmooth', 'valDepthSmooth', v => state.depthSmooth = v, 1);
+        bindRange('ambientIntensity', 'valAmbientIntensity', v => state.ambientIntensity = v, 2);
+        bindRange('shadowStrength', 'valShadowStrength', v => state.shadowStrength = v, 2);
+        bindRange('rimIntensity', 'valRimIntensity', v => state.rimIntensity = v, 2);
+
+        bindRange('focusDepth', 'valFocusDepth', v => { state.focusDepth = v; state.targetFocusDepth = v; }, 2);
+        bindRange('aperture', 'valAperture', v => state.aperture = v, 2);
+        bindRange('focusRange', 'valFocusRange', v => state.focusRange = v, 2);
+
+        bindRange('parallaxStrength', 'valParallaxStrength', v => state.parallaxStrength = v, 3);
+        bindRange('parallaxFocus', 'valParallaxFocus', v => state.parallaxFocus = v, 2);
+
+        bindRange('lidarSpeed', 'valLidarSpeed', v => state.lidarSpeed = v, 2);
+        bindRange('lidarPos', 'valLidarPos', v => state.lidarPos = v, 2);
+        bindRange('lidarWidth', 'valLidarWidth', v => state.lidarWidth = v, 2);
+
+        bindRange('fogDensity', 'valFogDensity', v => state.fogDensity = v, 2);
+        bindRange('fogStart', 'valFogStart', v => state.fogStart = v, 2);
+
+        bindRange('particleDensity', 'valParticleDensity', v => state.particleDensity = v, 2);
+        bindRange('particleSpeed', 'valParticleSpeed', v => state.particleSpeed = v, 2);
+
+        // 颜色与开关绑定
+        document.getElementById('lightColor').addEventListener('input', e => { state.lightColor = hexToRgb01(e.target.value); updateOverlays(); });
+        document.getElementById('ambientColor').addEventListener('input', e => state.ambientColor = hexToRgb01(e.target.value));
+        document.getElementById('rimColor').addEventListener('input', e => state.rimColor = hexToRgb01(e.target.value));
+        document.getElementById('lidarColor').addEventListener('input', e => state.lidarColor = hexToRgb01(e.target.value));
+        document.getElementById('fogColor').addEventListener('input', e => state.fogColor = hexToRgb01(e.target.value));
+
+        [
+            ['enableLighting', 'enableLighting'],
+            ['enableRimLight', 'enableRimLight'],
+            ['enableDof', 'enableDof'],
+            ['enableParallax', 'enableParallax'],
+            ['autoOrbit', 'autoOrbit'],
+            ['enableLidar', 'enableLidar'],
+            ['enableFogSky', 'enableFogSky'],
+            ['enableParticles', 'enableParticles'],
+            ['enableSplit', 'enableSplit'],
+            ['singleDepthCutout', 'singleDepthCutout']
+        ].forEach(([id, key]) => {
+            document.getElementById(id).addEventListener('change', e => {
+                state[key] = e.target.checked;
+                updateOverlays();
+            });
+        });
+
+        // 雷达子模式
+        const btnScan = document.getElementById('lidarModeScan');
+        const btnSlice = document.getElementById('lidarModeSlice');
+        btnScan.addEventListener('click', () => {
+            state.lidarSliceMode = false;
+            btnScan.className = 'px-2 py-1.5 text-[11px] font-medium rounded-lg border border-cyan-400/60 bg-cyan-600/30 text-cyan-200 transition';
+            btnSlice.className = 'px-2 py-1.5 text-[11px] font-medium rounded-lg border border-studio-border bg-studio-bg text-slate-400 hover:text-white transition';
+        });
+        btnSlice.addEventListener('click', () => {
+            state.lidarSliceMode = true;
+            btnSlice.className = 'px-2 py-1.5 text-[11px] font-medium rounded-lg border border-cyan-400/60 bg-cyan-600/30 text-cyan-200 transition';
+            btnScan.className = 'px-2 py-1.5 text-[11px] font-medium rounded-lg border border-studio-border bg-studio-bg text-slate-400 hover:text-white transition';
+        });
+
+        // 天空风格
+        document.querySelectorAll('.sky-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.skyStyle = parseInt(btn.dataset.sky, 10);
+                document.querySelectorAll('.sky-btn').forEach(b => {
+                    const colSpan = b.dataset.sky === '0' ? 'col-span-2 ' : '';
+                    b.className = (b === btn)
+                        ? `${colSpan}sky-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-purple-400/60 bg-purple-600/30 text-purple-200 transition`
+                        : `${colSpan}sky-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-studio-border bg-studio-bg text-slate-400 hover:text-white transition`;
+                });
+            });
+        });
+
+        // 粒子预设
+        document.querySelectorAll('.particle-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.particlePreset = parseInt(btn.dataset.particle, 10);
+                document.querySelectorAll('.particle-btn').forEach(b => {
+                    b.className = (b === btn)
+                        ? 'particle-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-amber-400/60 bg-amber-600/30 text-amber-200 transition'
+                        : 'particle-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-studio-border bg-studio-bg text-slate-400 hover:text-white transition';
+                });
+            });
+        });
+
+        // 分屏诊断视图
+        const DIAG_LABELS = ['合成深度图', '实时法线图', '四层 ID 视图', '原始合成图'];
+        document.querySelectorAll('.diag-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.diagMode = parseInt(btn.dataset.diag, 10);
+                document.getElementById('splitRightBadge').textContent = DIAG_LABELS[state.diagMode];
+                document.querySelectorAll('.diag-btn').forEach(b => {
+                    b.className = (b === btn)
+                        ? 'diag-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-cyan-400/60 bg-cyan-600/30 text-cyan-200 transition'
+                        : 'diag-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-studio-border bg-studio-bg text-slate-400 hover:text-white transition';
+                });
+            });
+        });
+
+        // 一键分层剥离演示
+        const explodeBtn = document.getElementById('explodeBtn');
+        explodeBtn.addEventListener('click', () => {
+            state.explodeActive = !state.explodeActive;
+            explodeBtn.innerHTML = state.explodeActive
+                ? '<span>⏹️</span><span>停止分层剥离动画</span>'
+                : '<span>🎭</span><span>一键展示分层剥离 (检验无撕裂补全)</span>';
+            if (state.explodeActive) showToast('正在循环淡出前景与中景，观察底层补全效果！', 'info');
+        });
+
+        // 手机陀螺仪
+        document.getElementById('gyroBtn').addEventListener('click', async () => {
+            try {
+                if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                    const perm = await DeviceOrientationEvent.requestPermission();
+                    if (perm !== 'granted') return showToast('未获得陀螺仪权限', 'warn');
+                }
+                window.addEventListener('deviceorientation', e => {
+                    if (e.gamma !== null && e.beta !== null) {
+                        state.autoOrbit = false;
+                        document.getElementById('autoOrbit').checked = false;
+                        state.targetTilt.x = Math.max(-1, Math.min(1, e.gamma / 28));
+                        state.targetTilt.y = Math.max(-1, Math.min(1, (e.beta - 45) / 28));
+                    }
+                });
+                showToast('📱 陀螺仪已启用，晃动手机体验四层真视差！', 'success');
+            } catch { showToast('当前设备不支持陀螺仪', 'warn'); }
+        });
+
+        document.getElementById('resetDemoBtn').addEventListener('click', async () => {
+            const loaded = await loadDefaultStaticScene();
+            if (loaded) {
+                showToast('已恢复默认四层素材场景', 'info');
+            } else {
+                generateProceduralDemo();
+                showToast('静态默认素材加载受限，已回退内置程序演示场景', 'warn');
+            }
+        });
+
+        // ---------------------------------------------------------------------
+        // 8. 画布交互：探针采样 FBO、点击对焦、光源锁定、分屏拖动
+        // ---------------------------------------------------------------------
+        const lightCursor = document.getElementById('lightCursor');
+        const focusReticle = document.getElementById('focusReticle');
+        const focusTag = document.getElementById('focusTag');
+        const splitLine = document.getElementById('splitLine');
+        const lockPill = document.getElementById('lockPill');
+        const probeText = document.getElementById('probeText');
+
+        function updateOverlays() {
+            if (state.enableLighting) {
+                lightCursor.classList.remove('hidden');
+                lightCursor.style.left = (state.lightPos.x * 100) + '%';
+                lightCursor.style.top = (state.lightPos.y * 100) + '%';
+                lightCursor.style.boxShadow = `0 0 18px 4px ${rgb01ToHex(state.lightColor)}`;
+            } else {
+                lightCursor.classList.add('hidden');
+            }
+            lockPill.classList.toggle('hidden', !(state.enableLighting && state.lightLocked));
+            splitLine.classList.toggle('hidden', !state.enableSplit);
+            splitLine.style.left = (state.splitPos * 100) + '%';
+        }
+
+        // 从 fboDepth 实时读取某像素的精确深度与 LayerID
+        const pixelBuf = new Uint8Array(4);
+        function readFboDepthAt(u, v) {
+            if (!fboDepth) return { depth: 0.5, layer: '未知' };
+            const px = Math.max(0, Math.min(state.width - 1, Math.floor(u * state.width)));
+            const py = Math.max(0, Math.min(state.height - 1, Math.floor((1 - v) * state.height)));
+            gl.bindFramebuffer(gl.FRAMEBUFFER, fboDepth);
+            gl.readPixels(px, py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixelBuf);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            const d = pixelBuf[0] / 255;
+            const id = pixelBuf[1] / 255;
+            let layer = '天空层';
+            if (id > 0.82) layer = '前景人物层';
+            else if (id > 0.50) layer = '中景赛车层';
+            else if (id > 0.15) layer = '背景赛道层';
+            return { depth: d, layer };
+        }
+
+        let draggingSplit = false;
+        splitLine.addEventListener('pointerdown', e => { e.stopPropagation(); draggingSplit = true; });
+        window.addEventListener('pointerup', () => draggingSplit = false);
+
+        function getUv(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                u: Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)),
+                v: Math.max(0, Math.min(1, (clientY - rect.top) / rect.height))
+            };
+        }
+
+        function onMove(clientX, clientY) {
+            const { u, v } = getUv(clientX, clientY);
+            if (draggingSplit) {
+                state.splitPos = Math.max(0.03, Math.min(0.97, u));
+                splitLine.style.left = (state.splitPos * 100) + '%';
+                return;
+            }
+            const info = readFboDepthAt(u, v);
+            probeText.textContent = `深度 Z: ${info.depth.toFixed(2)} · 图层: ${info.layer}`;
+
+            if (state.enableLighting && !state.lightLocked) {
+                state.lightPos.x = u;
+                state.lightPos.y = v;
+                updateOverlays();
+            }
+            if (state.enableParallax) {
+                state.targetTilt.x = (u - 0.5) * 2.0;
+                state.targetTilt.y = (v - 0.5) * 2.0;
+            }
+        }
+
+        canvas.addEventListener('pointermove', e => onMove(e.clientX, e.clientY));
+        window.addEventListener('pointermove', e => { if (draggingSplit) onMove(e.clientX, e.clientY); });
+
+        canvas.addEventListener('pointerdown', e => {
+            if (draggingSplit) return;
+            const { u, v } = getUv(e.clientX, e.clientY);
+            if (state.enableDof) {
+                const info = readFboDepthAt(u, v);
+                state.targetFocusDepth = info.depth;
+                document.getElementById('focusDepth').value = info.depth.toFixed(2);
+                document.getElementById('valFocusDepth').textContent = info.depth.toFixed(2);
+                focusReticle.classList.remove('hidden');
+                focusReticle.style.left = (u * 100) + '%';
+                focusReticle.style.top = (v * 100) + '%';
+                focusTag.textContent = `对焦 Z: ${info.depth.toFixed(2)}`;
+                focusReticle.style.animation = 'none';
+                void focusReticle.offsetWidth;
+                focusReticle.style.animation = 'reticlePop 0.22s ease-out';
+            } else if (state.enableLighting) {
+                state.lightLocked = !state.lightLocked;
+                state.lightPos.x = u;
+                state.lightPos.y = v;
+                updateOverlays();
+            }
+        });
+
+        canvas.addEventListener('wheel', e => {
+            if (!state.enableLighting) return;
+            e.preventDefault();
+            state.lightZ = Math.max(0.15, Math.min(1.60, state.lightZ + (e.deltaY > 0 ? -0.04 : 0.04)));
+            document.getElementById('lightZ').value = state.lightZ.toFixed(2);
+            document.getElementById('valLightZ').textContent = state.lightZ.toFixed(2);
+        }, { passive: false });
+
+        // ---------------------------------------------------------------------
+        // 9. 存图 PNG & 一键打包独立分享版 HTML
+        // ---------------------------------------------------------------------
+        document.getElementById('savePngBtn').addEventListener('click', () => {
+            try {
+                const a = document.createElement('a');
+                a.href = canvas.toDataURL('image/png');
+                a.download = `DepthStudioPro_${state.mode}_${Date.now()}.png`;
+                a.click();
+                showToast('📸 已保存当前高清渲染 PNG！', 'success');
+            } catch { showToast('存图失败，请重试', 'error'); }
+        });
+
+        document.getElementById('exportHtmlBtn').addEventListener('click', () => {
+            try {
+                const clone = document.documentElement.cloneNode(true);
+                const payloadTag = clone.querySelector('#embedded-studio-payload');
+                if (payloadTag) {
+                    const data = {
+                        arch: state.arch,
+                        assets: state.assets,
+                        zOffset: state.zOffset,
+                        normalStrength: state.normalStrength,
+                        parallaxStrength: state.parallaxStrength
+                    };
+                    payloadTag.textContent = `window.__DEPTH_STUDIO_PAYLOAD__ = ${JSON.stringify(data)};`;
+                }
+                const html = '<!DOCTYPE html>\n' + clone.outerHTML;
+                const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `DepthStudioPro_独立分享版_${Date.now()}.html`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+                showToast('📦 已打包独立分享 HTML！发给群友双击即可玩~', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('打包失败，可能单张图片体积过大', 'error');
+            }
+        });
+
+        // ---------------------------------------------------------------------
+        // 10. 双 Pass 渲染循环
+        // ---------------------------------------------------------------------
+        const t0 = performance.now();
+
+        function drawLayerPass1(passMode, rgbTex, depTex, isSky, layerId, zOff, alpha) {
+            gl.uniform1i(U1.uPassMode, passMode);
+            gl.uniform1i(U1.uIsSky, isSky ? 1 : 0);
+            gl.uniform1f(U1.uLayerId, layerId);
+            gl.uniform1f(U1.uZOffset, zOff);
+            gl.uniform1f(U1.uLayerAlpha, alpha);
+
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, rgbTex);
+            gl.uniform1i(U1.uRgbTex, 0);
+
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, depTex || rgbTex);
+            gl.uniform1i(U1.uDepthTex, 1);
+
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+
+        function render(now) {
+            const t = (now - t0) * 0.001;
+
+            // 平滑视差与对焦插值
+            state.focusDepth += (state.targetFocusDepth - state.focusDepth) * 0.14;
+            if (state.enableParallax) {
+                if (state.autoOrbit) {
+                    const ax = Math.sin(t * 0.85) * 0.62;
+                    const ay = Math.cos(t * 0.65) * 0.36;
+                    state.currentTilt.x += (ax - state.currentTilt.x) * 0.06;
+                    state.currentTilt.y += (ay - state.currentTilt.y) * 0.06;
+                } else {
+                    state.currentTilt.x += (state.targetTilt.x - state.currentTilt.x) * 0.1;
+                    state.currentTilt.y += (state.targetTilt.y - state.currentTilt.y) * 0.1;
+                }
+            }
+
+            // 分层剥离动画透明度计算
+            let fgAlpha = 1.0, midAlpha = 1.0;
+            if (state.explodeActive) {
+                const cyc = (Math.sin(t * 1.4) * 0.5 + 0.5); // 0 -> 1 -> 0
+                fgAlpha = Math.max(0.0, Math.min(1.0, 1.0 - cyc * 1.8));
+                midAlpha = Math.max(0.0, Math.min(1.0, 1.8 - cyc * 1.8));
+            }
+
+            // ================= PASS 1: 离屏合成 Color & Depth FBO =================
+            gl.useProgram(prog1);
+            gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+            bindQuad(prog1);
+            gl.viewport(0, 0, state.width, state.height);
+
+            gl.uniform2f(U1.uTexelSize, 1.0 / state.width, 1.0 / state.height);
+            gl.uniform1f(U1.uEnableParallax, state.enableParallax ? 1.0 : 0.0);
+            gl.uniform2f(U1.uTilt, state.currentTilt.x, state.currentTilt.y);
+            gl.uniform1f(U1.uParallaxStrength, state.parallaxStrength);
+            gl.uniform1f(U1.uParallaxFocus, state.parallaxFocus);
+            gl.uniform1f(U1.uSingleMode, state.arch === 'single' ? 1.0 : 0.0);
+            gl.uniform1f(U1.uSingleCutout, state.singleDepthCutout ? 1.0 : 0.0);
+            gl.uniform1f(U1.uSingleCutoff, state.singleCutoff);
+
+            // Pass 1A -> fboColor (开启标准 Alpha 混合)
+            gl.bindFramebuffer(gl.FRAMEBUFFER, fboColor);
+            gl.clearColor(0.03, 0.04, 0.07, 1.0);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+            if (state.arch === '4layer') {
+                if (state.layerVisible.sky) drawLayerPass1(0, textures.skyRgb, null, true, 0.0, 0.0, 1.0);
+                if (state.layerVisible.bg)  drawLayerPass1(0, textures.bgRgb, textures.bgDepth, false, 0.33, state.zOffset.bg, 1.0);
+                if (state.layerVisible.mid && midAlpha > 0.02) drawLayerPass1(0, textures.midRgb, textures.midDepth, false, 0.66, state.zOffset.mid, midAlpha);
+                if (state.layerVisible.fg && fgAlpha > 0.02)   drawLayerPass1(0, textures.fgRgb, textures.fgDepth, false, 1.0, state.zOffset.fg, fgAlpha);
+            } else {
+                drawLayerPass1(0, textures.singleRgb, textures.singleDepth, false, 0.66, 0.0, 1.0);
+            }
+
+            // Pass 1B -> fboDepth (关闭混合，硬覆盖写入精确 Depth / LayerID / GeoMask)
+            gl.bindFramebuffer(gl.FRAMEBUFFER, fboDepth);
+            gl.disable(gl.BLEND);
+            gl.clearColor(0.0, 0.0, 0.0, 1.0);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+
+            if (state.arch === '4layer') {
+                if (state.layerVisible.sky) drawLayerPass1(1, textures.skyRgb, null, true, 0.0, 0.0, 1.0);
+                if (state.layerVisible.bg)  drawLayerPass1(1, textures.bgRgb, textures.bgDepth, false, 0.33, state.zOffset.bg, 1.0);
+                if (state.layerVisible.mid && midAlpha > 0.35) drawLayerPass1(1, textures.midRgb, textures.midDepth, false, 0.66, state.zOffset.mid, 1.0);
+                if (state.layerVisible.fg && fgAlpha > 0.35)   drawLayerPass1(1, textures.fgRgb, textures.fgDepth, false, 1.0, state.zOffset.fg, 1.0);
+            } else {
+                drawLayerPass1(1, textures.singleRgb, textures.singleDepth, false, 0.66, 0.0, 1.0);
+            }
+
+            // ================= PASS 2: 全屏光影、景深、粒子、诊断后期 =================
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            gl.useProgram(prog2);
+            bindQuad(prog2);
+            gl.viewport(0, 0, state.width, state.height);
+
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, fboColorTex);
+            gl.uniform1i(U2.uColorFbo, 0);
+
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, fboDepthTex);
+            gl.uniform1i(U2.uDepthFbo, 1);
+
+            gl.uniform2f(U2.uTexelSize, 1.0 / state.width, 1.0 / state.height);
+            gl.uniform1f(U2.uTime, t);
+
+            gl.uniform1f(U2.uEnableLighting, state.enableLighting ? 1.0 : 0.0);
+            gl.uniform2f(U2.uLightPos, state.lightPos.x, state.lightPos.y);
+            gl.uniform1f(U2.uLightZ, state.lightZ);
+            gl.uniform3fv(U2.uLightColor, state.lightColor);
+            gl.uniform3fv(U2.uAmbientColor, state.ambientColor);
+            gl.uniform1f(U2.uLightIntensity, state.lightIntensity);
+            gl.uniform1f(U2.uLightRadius, state.lightRadius);
+            gl.uniform1f(U2.uAmbientIntensity, state.ambientIntensity);
+            gl.uniform1f(U2.uNormalStrength, state.normalStrength);
+            gl.uniform1f(U2.uDepthSmooth, state.depthSmooth);
+            gl.uniform1f(U2.uShadowStrength, state.shadowStrength);
+            gl.uniform1f(U2.uEnableRimLight, state.enableRimLight ? 1.0 : 0.0);
+            gl.uniform3fv(U2.uRimColor, state.rimColor);
+            gl.uniform1f(U2.uRimIntensity, state.rimIntensity);
+
+            gl.uniform1f(U2.uEnableDof, state.enableDof ? 1.0 : 0.0);
+            gl.uniform1f(U2.uFocusDepth, state.focusDepth);
+            gl.uniform1f(U2.uAperture, state.aperture);
+            gl.uniform1f(U2.uFocusRange, state.focusRange);
+
+            gl.uniform1f(U2.uEnableLidar, state.enableLidar ? 1.0 : 0.0);
+            gl.uniform1f(U2.uLidarSliceMode, state.lidarSliceMode ? 1.0 : 0.0);
+            gl.uniform3fv(U2.uLidarColor, state.lidarColor);
+            gl.uniform1f(U2.uLidarSpeed, state.lidarSpeed);
+            gl.uniform1f(U2.uLidarPos, state.lidarPos);
+            gl.uniform1f(U2.uLidarWidth, state.lidarWidth);
+
+            gl.uniform1f(U2.uEnableFogSky, state.enableFogSky ? 1.0 : 0.0);
+            gl.uniform1i(U2.uSkyStyle, state.skyStyle);
+            gl.uniform3fv(U2.uFogColor, state.fogColor);
+            gl.uniform1f(U2.uFogDensity, state.fogDensity);
+            gl.uniform1f(U2.uFogStart, state.fogStart);
+
+            gl.uniform1f(U2.uEnableParticles, state.enableParticles ? 1.0 : 0.0);
+            gl.uniform1i(U2.uParticlePreset, state.particlePreset);
+            gl.uniform1f(U2.uParticleDensity, state.particleDensity);
+            gl.uniform1f(U2.uParticleSpeed, state.particleSpeed);
+
+            gl.uniform1f(U2.uEnableSplit, state.enableSplit ? 1.0 : 0.0);
+            gl.uniform1f(U2.uSplitPos, state.splitPos);
+            gl.uniform1i(U2.uDiagMode, state.diagMode);
+
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            requestAnimationFrame(render);
+        }
+
+        // ---------------------------------------------------------------------
+        // 11. 启动初始化
+        // ---------------------------------------------------------------------
+        window.addEventListener('load', async () => {
+            resizeBuffers(1280, 768);
+            const embedded = window.__DEPTH_STUDIO_PAYLOAD__;
+            if (embedded && embedded.assets) {
+                setArch(embedded.arch || '4layer');
+                if (embedded.zOffset) Object.assign(state.zOffset, embedded.zOffset);
+                await Promise.all(Object.keys(embedded.assets).map(k => loadDataUrlToSlot(k, embedded.assets[k])));
+            } else {
+                const loaded = await loadDefaultStaticScene();
+                if (!loaded) {
+                    generateProceduralDemo();
+                    if (location.protocol === 'file:') {
+                        showToast('直接双击 file:// 会触发浏览器 WebGL 跨域限制，请使用静态服务器或部署到 GitHub Pages 查看默认实拍图层', 'warn');
+                    }
+                }
+            }
+            switchMode('lighting');
+            requestAnimationFrame(render);
+        });
+    })();
+    </script>
+</body>
+</html>
