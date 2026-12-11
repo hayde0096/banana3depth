@@ -201,8 +201,11 @@
                 </div>
             </div>
 
-            <!-- 右侧快捷按钮：折叠面板 -->
+            <!-- 右侧快捷按钮：中英切换 & 折叠面板 -->
             <div class="flex items-center gap-2">
+                <button id="langToggleBtn" class="px-2.5 py-1.5 rounded-lg bg-studio-card hover:bg-slate-800 border border-studio-border text-indigo-200 text-xs font-medium transition flex items-center gap-1" title="Switch Language / 切换中英文">
+                    <span>🌐</span><span id="langToggleLabel">EN</span>
+                </button>
                 <button id="togglePanelBtn" class="px-2.5 py-1.5 rounded-lg bg-studio-card hover:bg-slate-800 border border-studio-border text-slate-300 text-xs font-medium transition flex items-center gap-1" title="展开/折叠右侧控制面板">
                     <span>🎛️</span><span class="hidden sm:inline">面板</span>
                 </button>
@@ -896,8 +899,243 @@
             // 7. 分屏对比
             enableSplit: false,
             splitPos: 0.5,
-            diagMode: 0 // 0=合成深度, 1=实时法线, 2=四层ID, 3=原始合成图
+            diagMode: 0, // 0=合成深度, 1=实时法线, 2=四层ID, 3=原始合成图
+            lang: (localStorage.getItem('depthStudioLang') || ((navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en'))
         };
+
+        const I18N_MAP = {
+            '松开鼠标导入图片': 'Drop images to import',
+            '支持直接拖到具体图层槽位，或拖入画布自动识别原图与深度图': 'Drop directly onto a layer slot, or onto the canvas for auto-detection',
+            'Depth Studio Pro · 四层真 2.5D 深度光影实验室': 'Depth Studio Pro · 4-Layer 2.5D Depth & Lighting Studio',
+            '4-Layer FBO 零撕裂': '4-Layer FBO Tear-Free',
+            '单图双通道模式': 'Single-Image Mode',
+            '天空 / 背景 / 中景赛车 / 前景人物四层独立视差合成 · 全局统一深度光影引擎': 'Sky / Background / Midground Car / Foreground Character 4-Layer Parallax · Unified Depth Lighting',
+            '面板': 'Panel',
+            '展开/折叠右侧控制面板': 'Toggle control panel',
+            '动态光照': '3D Lighting',
+            '交互景深': 'Focus DoF',
+            '2.5D 视差': '2.5D Parallax',
+            '雷达切片': 'LiDAR Slice',
+            '距离雾与换天': 'Fog & Sky',
+            '3D 空间粒子': '3D Particles',
+            '分屏对比': 'Split View',
+            '左右拖动对比': 'Drag left/right to compare',
+            '实时渲染': 'Live Render',
+            '合成深度图': 'Unified Depth',
+            '移动鼠标交互 · 滚轮调节光源 Z 高度': 'Move pointer to interact · Scroll to adjust light Z',
+            '🔒 光源已锁定（再次点击解锁）': '🔒 Light locked (click again to unlock)',
+            '自定义素材与图层管理': 'Custom Assets & Layers',
+            '替换图像': 'Replace',
+            '点击槽位或拖拽图片即可替换对应图层': 'Click a slot or drop an image to replace a layer',
+            '恢复默认素材': 'Reset Default',
+            '四层真·分层 (7图)': '4-Layer Mode (7 imgs)',
+            '单图模式 (2图)': 'Single Mode (2 imgs)',
+            'Layer 4 · 前景 / 人物层': 'Layer 4 · Foreground / Character',
+            'Layer 3 · 中景 / 赛车层': 'Layer 3 · Midground / Car',
+            'Layer 2 · 背景 / 赛道层': 'Layer 2 · Background / Track',
+            'Layer 1 · 独立天空层 (Z = 0)': 'Layer 1 · Independent Sky (Z = 0)',
+            '👁️ 显示': '👁️ Show',
+            '🙈 隐藏': '🙈 Hide',
+            '显示/隐藏该层': 'Show/Hide layer',
+            '人物 RGB (透明PNG)': 'Character RGB (PNG)',
+            '人物 Depth (0-255)': 'Character Depth',
+            '赛车 RGB (透明PNG)': 'Car RGB (PNG)',
+            '赛车 Depth (0-255)': 'Car Depth',
+            '背景 RGB (透明天空)': 'Background RGB (Alpha Sky)',
+            '背景 Depth (0-255)': 'Background Depth',
+            '天空 RGB 图层': 'Sky RGB Layer',
+            '无穷远背景，无需深度图': 'Infinite background, no depth needed',
+            'Z 偏移': 'Z Offset',
+            '彩色原图 (RGB)': 'Color Image (RGB)',
+            '深度图 (Depth)': 'Depth Map (Depth)',
+            '开启深度阈值抠背 (适配无透明通道 JPEG)': 'Enable depth sky cutout (for opaque JPEG)',
+            '远景抠背阈值': 'Far Cutout Threshold',
+            '3D 动态光照 & 软阴影': '3D Dynamic Lighting & Soft Shadows',
+            '🔦 暖光': '🔦 Warm',
+            '🌆 赛博': '🌆 Cyber',
+            '🌅 落日': '🌅 Sunset',
+            '❄️ 冷月': '❄️ Moon',
+            '主光颜色': 'Key Light',
+            '环境光色': 'Ambient',
+            '光源 Z 轴高度 (滚轮可调)': 'Light Z Height (Scroll)',
+            '光照强度': 'Light Intensity',
+            '光照范围 (衰减半径)': 'Light Radius (Falloff)',
+            '法线凹凸强度 (二次元默认 0.0)': 'Normal Bump (Anime default 0.0)',
+            '深度平滑去噪': 'Depth Smoothing',
+            '环境光亮度': 'Ambient Intensity',
+            '软阴影强度': 'Soft Shadow Strength',
+            '冷暖轮廓补光 (Rim Light)': 'Rim Light',
+            '轮廓补光强度': 'Rim Intensity',
+            '点击对焦大光圈景深 (DoF)': 'Click-to-Focus Depth of Field (DoF)',
+            '对焦深度 (点击画布自动平滑对焦)': 'Focus Depth (Click canvas to focus)',
+            '光圈虚化强度': 'Aperture Blur',
+            '清晰景深范围': 'Focus Range',
+            '真·四层 2.5D 视差 (可全局叠加)': '4-Layer 2.5D Parallax (Global Overlay)',
+            '视差立体强度': 'Parallax Strength',
+            '焦点静止平面深度': 'Zero-Parallax Focus Plane',
+            '自动呼吸运镜': 'Auto Orbit',
+            '📱 手机陀螺仪': '📱 Gyroscope',
+            '一键展示分层剥离 (检验无撕裂补全)': 'Toggle Layer Peel Demo',
+            '停止分层剥离动画': 'Stop Layer Peel Demo',
+            '激光雷达扫描 & CT 切片': 'LiDAR Scan & CT Slicing',
+            '🌊 自动扫描波': '🌊 Auto Scan',
+            '🔪 手动 CT 切片': '🔪 Manual CT Slice',
+            '激光颜色': 'Laser Color',
+            '扫描速度': 'Scan Speed',
+            'CT 切片深度': 'CT Slice Depth',
+            '切片厚度': 'Slice Thickness',
+            '距离雾 & 独立天空替换': 'Distance Fog & Sky Swap',
+            '🌤️ 原图独立天空层': '🌤️ Original Sky Layer',
+            '🌆 赛博霓虹夜空': '🌆 Cyber Neon',
+            '🌅 落日余晖': '🌅 Sunset Glow',
+            '🌌 极光星空': '🌌 Aurora Night',
+            '🌫️ 清晨薄雾': '🌫️ Morning Mist',
+            '自定义雾气颜色': 'Fog Color',
+            '雾气浓度': 'Fog Density',
+            '雾气起始深度 (越远越浓)': 'Fog Start Depth',
+            '3D 空间粒子 (6 层真实深度遮挡)': '3D Particles (6-Layer Depth Occlusion)',
+            '✨ 萤火微尘': '✨ Fireflies',
+            '❄️ 漫天飘雪': '❄️ Snowfall',
+            '🌸 樱花飞舞': '🌸 Sakura',
+            '🌧️ 赛博霓虹雨': '🌧️ Cyber Rain',
+            '粒子密度 / 亮度': 'Density / Glow',
+            '飘落速度': 'Speed',
+            '分屏原理对比 (任意模式可用)': 'Split Diagnostic View (Any Mode)',
+            '🗺️ 合成深度图': '🗺️ Unified Depth',
+            '🟣 实时法线图': '🟣 Live Normals',
+            '🎨 四层 ID 视图': '🎨 4-Layer IDs',
+            '🖼️ 原始合成图': '🖼️ Raw Composite',
+            '存图': 'Save PNG',
+            '一键打包独立分享版 HTML': 'Export Standalone Shareable HTML',
+            '导出单文件将内嵌当前所有已加载图层与参数，双击即可离线体验': 'Exports a single offline HTML file with all loaded layers & settings embedded'
+        };
+
+        const EDU_TIPS_EN = {
+            lighting: {
+                icon: '💡',
+                title: '3D Dynamic Lighting (Normal 0.0 default): ',
+                desc: 'Computes distance falloff and soft shadows from the unified 4-layer depth buffer. Default 0.0 normal bump keeps anime faces and hair smooth.',
+                hint: 'Move to light · Click to lock · Scroll for Z'
+            },
+            dof: {
+                icon: '📷',
+                title: 'Click-to-Focus Bokeh DoF: ',
+                desc: 'Click anywhere on the canvas to sample the unified depth and smoothly rack focus between character, car, and distant pit lane.',
+                hint: 'Click anywhere on canvas to focus'
+            },
+            parallax: {
+                icon: '🌀',
+                title: '4-Layer Tear-Free 2.5D Parallax: ',
+                desc: 'Each layer raymarches its own RGB + Depth independently, revealing occluded details behind foreground layers without edge tearing.',
+                hint: 'Move pointer · Or try Layer Peel Demo'
+            },
+            lidar: {
+                icon: '📡',
+                title: 'LiDAR Scan & CT Slicing: ',
+                desc: 'Sweeps an iso-depth laser wave across the unified depth space, or switch to Manual CT Slice to inspect each depth plane.',
+                hint: 'Try Manual CT Slice mode'
+            },
+            fogsky: {
+                icon: '🌫️',
+                title: 'Distance Fog & Sky Replacement: ',
+                desc: 'Uses the geometry mask to keep the sky clean from fog while swapping between the original sky and procedural presets.',
+                hint: 'Combine with 3D Lighting for night scenes'
+            },
+            particles: {
+                icon: '✨',
+                title: '6-Layer Depth-Occluded 3D Particles: ',
+                desc: 'Particles float across 6 depth planes and are accurately occluded when drifting behind the character or car.',
+                hint: 'Switch between Fireflies / Snow / Sakura / Rain'
+            },
+            split: {
+                icon: '🔍',
+                title: 'Split Diagnostic Comparison: ',
+                desc: 'Drag the divider to compare the live render against Unified Depth, Live Normals, 4-Layer IDs, or Raw Composite.',
+                hint: 'Drag the ⇄ divider horizontally'
+            }
+        };
+
+        const DIAG_LABELS_EN = ['Unified Depth', 'Live Normals', '4-Layer IDs', 'Raw Composite'];
+        const LAYER_NAMES_EN = {
+            '天空层': 'Sky',
+            '前景人物层': 'Foreground',
+            '中景赛车层': 'Midground',
+            '背景赛道层': 'Background',
+            '未知': 'Unknown'
+        };
+
+        const origTextMap = new WeakMap();
+        const origTitleMap = new WeakMap();
+
+        function t(zh, en) {
+            return state.lang === 'en' ? en : zh;
+        }
+
+        function applyLanguage(lang) {
+            state.lang = lang === 'en' ? 'en' : 'zh';
+            try { localStorage.setItem('depthStudioLang', state.lang); } catch {}
+            document.documentElement.lang = state.lang === 'en' ? 'en' : 'zh-CN';
+            document.title = state.lang === 'en'
+                ? 'Depth Studio Pro · 4-Layer 2.5D Depth & Lighting Studio'
+                : 'Depth Studio Pro · 四层真 2.5D 深度光影实验室';
+
+            const langLabel = document.getElementById('langToggleLabel');
+            if (langLabel) langLabel.textContent = state.lang === 'en' ? '中文' : 'EN';
+
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+            let node;
+            while ((node = walker.nextNode())) {
+                const parentTag = node.parentElement ? node.parentElement.tagName : '';
+                if (parentTag === 'SCRIPT' || parentTag === 'STYLE') continue;
+                if (!origTextMap.has(node)) {
+                    origTextMap.set(node, node.nodeValue);
+                }
+                const orig = origTextMap.get(node);
+                const trimmed = orig.trim();
+                if (!trimmed) continue;
+                if (state.lang === 'en' && I18N_MAP[trimmed]) {
+                    node.nodeValue = orig.replace(trimmed, I18N_MAP[trimmed]);
+                } else if (state.lang === 'zh') {
+                    node.nodeValue = orig;
+                }
+            }
+
+            document.querySelectorAll('[title]').forEach(el => {
+                if (!origTitleMap.has(el)) origTitleMap.set(el, el.getAttribute('title'));
+                const orig = origTitleMap.get(el);
+                if (state.lang === 'en' && I18N_MAP[orig]) {
+                    el.setAttribute('title', I18N_MAP[orig]);
+                } else if (state.lang === 'zh') {
+                    el.setAttribute('title', orig);
+                }
+            });
+
+            // 同步动态文本（底部原理条、分屏标签、分层剥离按钮、架构徽章）
+            const tipSet = state.lang === 'en' ? EDU_TIPS_EN : EDU_TIPS;
+            const tip = tipSet[state.mode] || tipSet.lighting;
+            document.getElementById('eduIcon').textContent = tip.icon;
+            document.getElementById('eduTitle').textContent = tip.title;
+            document.getElementById('eduDesc').textContent = tip.desc;
+            document.getElementById('eduHint').textContent = tip.hint;
+
+            const diagLabels = state.lang === 'en' ? DIAG_LABELS_EN : DIAG_LABELS;
+            document.getElementById('splitRightBadge').textContent = diagLabels[state.diagMode] || diagLabels[0];
+            document.getElementById('archBadge').textContent = state.arch === '4layer'
+                ? t('4-Layer FBO 零撕裂', '4-Layer FBO Tear-Free')
+                : t('单图双通道模式', 'Single-Image Mode');
+
+            document.querySelectorAll('.eye-btn').forEach(btn => {
+                const vis = state.layerVisible[btn.dataset.eye];
+                btn.textContent = vis ? t('👁️ 显示', '👁️ Show') : t('🙈 隐藏', '🙈 Hide');
+            });
+
+            const expBtn = document.getElementById('explodeBtn');
+            if (expBtn) {
+                expBtn.innerHTML = state.explodeActive
+                    ? `<span>⏹️</span><span>${t('停止分层剥离动画', 'Stop Layer Peel Demo')}</span>`
+                    : `<span>🎭</span><span>${t('一键展示分层剥离 (检验无撕裂补全)', 'Toggle Layer Peel Demo')}</span>`;
+            }
+        }
 
         const EDU_TIPS = {
             lighting: {
@@ -1997,10 +2235,17 @@
             document.getElementById('btnArchSingle').className = !is4
                 ? 'py-1.5 px-2 text-[11px] font-semibold rounded-lg bg-indigo-600/35 text-indigo-200 border border-indigo-400/50 transition'
                 : 'py-1.5 px-2 text-[11px] font-medium rounded-lg text-slate-400 hover:text-white border border-transparent transition';
-            document.getElementById('archBadge').textContent = is4 ? '4-Layer FBO 零撕裂' : '单图双通道模式';
+            document.getElementById('archBadge').textContent = is4
+                ? t('4-Layer FBO 零撕裂', '4-Layer FBO Tear-Free')
+                : t('单图双通道模式', 'Single-Image Mode');
         }
         document.getElementById('btnArch4Layer').addEventListener('click', () => setArch('4layer'));
         document.getElementById('btnArchSingle').addEventListener('click', () => setArch('single'));
+
+        // 中英切换按钮
+        document.getElementById('langToggleBtn').addEventListener('click', () => {
+            applyLanguage(state.lang === 'zh' ? 'en' : 'zh');
+        });
 
         // 图层眼睛开关
         document.querySelectorAll('.eye-btn').forEach(btn => {
@@ -2008,7 +2253,7 @@
                 const k = btn.dataset.eye;
                 state.layerVisible[k] = !state.layerVisible[k];
                 const vis = state.layerVisible[k];
-                btn.textContent = vis ? '👁️ 显示' : '🙈 隐藏';
+                btn.textContent = vis ? t('👁️ 显示', '👁️ Show') : t('🙈 隐藏', '🙈 Hide');
                 btn.className = vis
                     ? 'eye-btn px-2 py-0.5 rounded-md text-[11px] bg-indigo-500/20 text-indigo-200 border border-indigo-400/40'
                     : 'eye-btn px-2 py-0.5 rounded-md text-[11px] bg-slate-800 text-slate-500 border border-studio-border';
@@ -2057,7 +2302,8 @@
                 sec.classList.toggle('hidden', sec.id !== `panel-${mode}`);
             });
 
-            const tip = EDU_TIPS[mode] || EDU_TIPS.lighting;
+            const tipSet = state.lang === 'en' ? EDU_TIPS_EN : EDU_TIPS;
+            const tip = tipSet[mode] || tipSet.lighting;
             document.getElementById('eduIcon').textContent = tip.icon;
             document.getElementById('eduTitle').textContent = tip.title;
             document.getElementById('eduDesc').textContent = tip.desc;
@@ -2221,7 +2467,8 @@
         document.querySelectorAll('.diag-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 state.diagMode = parseInt(btn.dataset.diag, 10);
-                document.getElementById('splitRightBadge').textContent = DIAG_LABELS[state.diagMode];
+                const labels = state.lang === 'en' ? DIAG_LABELS_EN : DIAG_LABELS;
+                document.getElementById('splitRightBadge').textContent = labels[state.diagMode];
                 document.querySelectorAll('.diag-btn').forEach(b => {
                     b.className = (b === btn)
                         ? 'diag-btn px-2 py-1.5 text-[11px] font-medium rounded-lg border border-cyan-400/60 bg-cyan-600/30 text-cyan-200 transition'
@@ -2235,9 +2482,9 @@
         explodeBtn.addEventListener('click', () => {
             state.explodeActive = !state.explodeActive;
             explodeBtn.innerHTML = state.explodeActive
-                ? '<span>⏹️</span><span>停止分层剥离动画</span>'
-                : '<span>🎭</span><span>一键展示分层剥离 (检验无撕裂补全)</span>';
-            if (state.explodeActive) showToast('正在循环淡出前景与中景，观察底层补全效果！', 'info');
+                ? `<span>⏹️</span><span>${t('停止分层剥离动画', 'Stop Layer Peel Demo')}</span>`
+                : `<span>🎭</span><span>${t('一键展示分层剥离 (检验无撕裂补全)', 'Toggle Layer Peel Demo')}</span>`;
+            if (state.explodeActive) showToast(t('正在循环淡出前景与中景，观察底层补全效果！', 'Cycling foreground & midground fade to reveal occluded layers!'), 'info');
         });
 
         // 手机陀螺仪
@@ -2331,7 +2578,10 @@
                 return;
             }
             const info = readFboDepthAt(u, v);
-            probeText.textContent = `深度 Z: ${info.depth.toFixed(2)} · 图层: ${info.layer}`;
+            const layerLabel = state.lang === 'en' ? (LAYER_NAMES_EN[info.layer] || info.layer) : info.layer;
+            probeText.textContent = state.lang === 'en'
+                ? `Depth Z: ${info.depth.toFixed(2)} · Layer: ${layerLabel}`
+                : `深度 Z: ${info.depth.toFixed(2)} · 图层: ${info.layer}`;
 
             if (state.enableLighting && !state.lightLocked) {
                 state.lightPos.x = u;
@@ -2358,7 +2608,9 @@
                 focusReticle.classList.remove('hidden');
                 focusReticle.style.left = (u * 100) + '%';
                 focusReticle.style.top = (v * 100) + '%';
-                focusTag.textContent = `对焦 Z: ${info.depth.toFixed(2)}`;
+                focusTag.textContent = state.lang === 'en'
+                    ? `Focus Z: ${info.depth.toFixed(2)}`
+                    : `对焦 Z: ${info.depth.toFixed(2)}`;
                 focusReticle.style.animation = 'none';
                 void focusReticle.offsetWidth;
                 focusReticle.style.animation = 'reticlePop 0.22s ease-out';
@@ -2597,6 +2849,7 @@
                 }
             }
             switchMode('lighting');
+            applyLanguage(state.lang);
             requestAnimationFrame(render);
         });
     })();
